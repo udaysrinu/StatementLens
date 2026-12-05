@@ -4,7 +4,7 @@
 // Sections not yet rebuilt in NeoPOP say so and link to the same screen at /legacy.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as C from './core.js';
-import { Icon, Money, Back, WIDE, isWide } from './ui.jsx';
+import { Icon, Money, Back, WIDE, isWide, nav } from './ui.jsx';
 import { CashFlow } from './screens/CashFlow.jsx';
 import { Accounts, AccountDetail } from './screens/Accounts.jsx';
 import { Transactions, TxnDetail } from './screens/Transactions.jsx';
@@ -178,6 +178,20 @@ export function Shell() {
     } else if (k === ORDER[0]) window.scrollTo({ top: 0, behavior });   // the first section opens at the very top, band included
     else el?.scrollIntoView({ behavior, block: 'start' });
   }
+
+  nav.to = toSection;
+
+  // keyboard: "/" opens search, Esc leaves a field first and then goes back one screen
+  useEffect(() => {
+    const onKey = (e) => {
+      const el = document.activeElement, typing = !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); C.openDetail('search'); }
+      else if (e.key === 'Escape' && typing) el.blur();
+      else if (e.key === 'Escape' && C.DET) C.backFromDetail();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const onTab = (k) => {
     const move = () => {

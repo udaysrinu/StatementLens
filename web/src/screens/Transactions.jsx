@@ -35,7 +35,7 @@ export function Transactions() {
   return (
     <div className="view">
       <div className="thead"><h1 className="h1">your transactions</h1>
-        <NBtn onClick={() => C.openDetail('search')}>search</NBtn></div>
+        <button type="button" className="av" onClick={() => C.openDetail('search')} aria-label="search transactions" title="search transactions ( / )"><Icon n="srch" /></button></div>
       <Unsettled />
       <AccountChips />
       <div className="rlist">{rows.length ? rows.slice(0, 8).map((t) => <TxRow key={t.ref} t={t} />) : <div className="empty">no transactions yet</div>}</div>

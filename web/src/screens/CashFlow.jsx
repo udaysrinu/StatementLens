@@ -5,7 +5,7 @@ import React from 'react';
 import { ElevatedCard } from '@cred/neopop-web/lib/components';
 import * as C from '../core.js';
 import { Icon, Money, Highlighted, NBtn, isWide } from '../ui.jsx';
-import { PeriodPanel } from './period.jsx';
+import { PeriodPanel, Filters } from './period.jsx';
 
 /* desktop: is the pane beside the list showing this flow's breakdown (it is the pane's default too) */
 const showing = (k) => isWide() && (!C.DET || C.DET === 'breakdown') && C.FLOW === k;
@@ -65,10 +65,7 @@ export function CashFlow() {
   return (
     <div className="view">
       <h1 className="h1">your cash flow</h1>
-      <div className="chips">
-        <NBtn onClick={() => C.go('accounts')}>{C.M.account || 'account'}</NBtn>
-        <NBtn onClick={() => C.togglePeriod()} aria-expanded={C.PERIODOPEN}>{C.periodText()}</NBtn>
-      </div>
+      <Filters />
       {C.PERIODOPEN && <PeriodPanel />}
       {C.M.salary_day > 1 && C.CYCLENOTE && (
         <Note icon="star" gold>

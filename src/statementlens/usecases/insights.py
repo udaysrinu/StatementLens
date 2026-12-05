@@ -45,6 +45,8 @@ class InsightContext:
     txns: List[Transaction]
     currency: str = "INR"
     today: Optional[date] = None
+    #: the owner's name(s), so money moved between their own accounts is never read as a payee
+    own_names: tuple = ()
 
     def debits(self) -> List[Transaction]:
         return [t for t in self.txns if t.is_debit]
@@ -195,8 +197,11 @@ def new_recurring(ctx: InsightContext) -> Optional[Insight]:
 def top_payee(ctx: InsightContext) -> Optional[Insight]:
     tot = defaultdict(int)
     cnt = defaultdict(int)
+    from .flows import SELF_TRANSFER, classify_flow
     for t in ctx.debits():
-        if t.merchant:
+        # a transfer to yourself or a card-bill payment is not a payee: it named the account owner
+        # as their own "biggest payee"
+        if t.merchant and classify_flow(t, ctx.own_names) != SELF_TRANSFER:
             tot[t.merchant] += t.amount.minor
             cnt[t.merchant] += 1
     if not tot:

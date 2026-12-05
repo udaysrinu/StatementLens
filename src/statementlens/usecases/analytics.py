@@ -127,7 +127,7 @@ def build_dataset(txns: List[Transaction], *, account: str = "Account",
         })
 
     # insight cards (crown jewel)
-    ctx = insight_engine.InsightContext(txns=txns, currency=currency)
+    ctx = insight_engine.InsightContext(txns=txns, currency=currency, own_names=tuple(own_names or ()))
     cards = [{"key": i.key, "severity": int(i.severity), "icon": i.icon,
               "title": i.title, "copy": i.copy, "cta": i.cta}
              for i in insight_engine.generate(ctx)]

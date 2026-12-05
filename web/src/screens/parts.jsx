@@ -34,8 +34,10 @@ export function TxRow({ t, withDate = true }) {
 export function Freshness() {
   const s = C.M.sync || {}, [busy, setBusy] = useState('');
   const last = (C.M.accounts || []).map((a) => a.date_max).filter(Boolean).sort().pop();
-  const imported = s.label === 'never synced' && last;     // a folder import has data but no mail-sync record
-  const text = imported ? `statements to ${C.shortDate(last)}` : [s.label, s.reason].filter(Boolean).join(' · ') || 'synced from your statements';
+  /* What the reader needs is how current the DATA is. "updated N days ago" described the last refresh
+     that succeeded, which a command-line import never touches, so it read months stale over fresh data. */
+  const text = last ? `data to ${C.shortDate(last)}` : ([s.label, s.reason].filter(Boolean).join(' · ') || 'synced from your statements');
+  const failed = last && s.healthy === false && s.reason ? s.reason : '';      // the last refresh attempt, if it failed
   const refresh = () => {
     setBusy('checking…');
     C.post('/api/refresh', {}).then((r) => {
@@ -46,10 +48,11 @@ export function Freshness() {
   };
   const refused = s.refused || [];      // statements whose sender was not proven: actionable, so shown
   return (<>
-    <div className={`fresh ${s.stale && !imported ? 'stale' : ''}`}>
+    <div className="fresh">
       <Icon n="bank" size={18} /><span>{text}</span>
       {C.API && <NBtn kind="link" onClick={refresh} disabled={!!busy}>{busy || 'refresh'}</NBtn>}
     </div>
+    {failed && <div className="pnote" role="status"><Icon n="clock" size={16} /><span>the last refresh added nothing: {failed}</span></div>}
     {refused.length > 0 && <div className="pnote" role="status"><Icon n="shield" size={16} />
       <span>{refused.length === 1 ? '1 statement' : `${refused.length} statements`} not read, sender not verified. {refused[0]}</span></div>}
   </>);

@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { ElevatedCard, SearchBar } from '@cred/neopop-web/lib/components';
 import * as C from '../core.js';
-import { Icon, Money, NBtn, Back } from '../ui.jsx';
+import { Icon, Money, Pill, Back } from '../ui.jsx';
 import { IconDisc, TxRow } from './parts.jsx';
 import { PeriodPanel } from './period.jsx';
 import { MonthChart } from './MonthChart.jsx';
@@ -24,12 +24,12 @@ export function TagDetail() {
     <div className="view">
       <Back label={C.FROMTAG || 'back'} />
       <div className="tr"><h1 className="h1">{key}</h1>
-        <NBtn onClick={() => C.toggleTrend()}>{C.TREND === 'month' ? 'entire month' : 'till date'}</NBtn></div>
+        <Pill onClick={() => C.toggleTrend()} title="compare whole months, or each month up to today's date">{C.TREND === 'month' ? 'entire month' : 'till date'}</Pill></div>
       {/* a tag's or merchant's history belongs to no single flow, so it highlights in ink */}
       <MonthChart rows={C.shareRows(C.netFilter(C.ALL)).filter(match)} pick={(t) => t.f !== 'x'} color="var(--ink)" />
       <div className="tr"><div><div className="cap">total amount</div><div className="hero sm"><Money p={tot || inTot} /></div>
         <div className="sub">{rows.length} transactions {C.rangeLabel()}</div></div>
-        <NBtn onClick={() => C.setSort(C.SORT === 'high' ? 'recent' : 'high')}>{C.SORT === 'high' ? 'high to low' : 'most recent'}</NBtn></div>
+        <Pill onClick={() => C.setSort(C.SORT === 'high' ? 'recent' : 'high')} title="change the order">{C.SORT === 'high' ? 'high to low' : 'most recent'}</Pill></div>
       {byTag && mers.length > 1 && <>
         <div className="st"><h2>top merchants</h2></div>
         <div className="rlist">{mers.slice(0, 12).map((m) => (

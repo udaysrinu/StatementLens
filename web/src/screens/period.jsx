@@ -2,7 +2,7 @@
 // says what a total includes. Both only call core.js setters; no money logic lives here.
 import React from 'react';
 import * as C from '../core.js';
-import { Icon, NBtn, Pill } from '../ui.jsx';
+import { Icon, NBtn, Pill, nav } from '../ui.jsx';
 
 /* rendered only when the data HAS something to net: cancelled pairs, two-way people, or splits */
 export function NetRow() {
@@ -75,13 +75,19 @@ export function PeriodPanel() {
     </div>);
 }
 
-/** the account and period chips a screen is filtered by; the period chip opens the panel */
-export function FilterChips() {
-  return (<>
+/** Which account and period a screen is filtered by. They are readouts that open something, so they
+    are quiet pills: the figure they filter is what should be read first, and black is kept for actions. */
+export function Filters() {
+  const toAccounts = () => { C.go('accounts'); requestAnimationFrame(() => nav.to && nav.to('accounts')); };
+  return (
     <div className="chips">
-      <NBtn onClick={() => C.go('accounts')}>{C.M.account || 'account'}</NBtn>
-      <NBtn onClick={() => C.togglePeriod()} aria-expanded={C.PERIODOPEN}>{C.periodText()}</NBtn>
-    </div>
-    {C.PERIODOPEN && <PeriodPanel />}
-  </>);
+      <Pill onClick={toAccounts} title="switch account">{C.M.account || 'account'}</Pill>
+      <button type="button" className={`pillb ${C.PERIODOPEN ? 'on' : ''}`} aria-expanded={C.PERIODOPEN} onClick={() => C.togglePeriod()}
+        title="change the period">{C.periodText()}<Icon n="chev" size={12} style={{ transform: `rotate(${C.PERIODOPEN ? -90 : 90}deg)` }} /></button>
+    </div>);
+}
+
+/** the filters, and the period panel when it is open */
+export function FilterChips() {
+  return (<><Filters />{C.PERIODOPEN && <PeriodPanel />}</>);
 }

@@ -38,6 +38,9 @@ export function NBtn({ children, variant = 'secondary', size = 'small', kind = '
   );
 }
 
+/** The Shell sets `to(section)`: scroll the page (phone) or the list column (desktop) to a section. */
+export const nav = { to: null };
+
 /** Desktop starts at 1100px: the scroll page becomes a column and details open in a pane beside it. */
 export const WIDE = window.matchMedia('(min-width:1100px)');
 export const isWide = () => WIDE.matches;

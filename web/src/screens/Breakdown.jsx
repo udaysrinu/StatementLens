@@ -2,7 +2,7 @@
 // a legend that sums to it, who you pay, and the month-by-month history. Every legend line opens its rows.
 import React from 'react';
 import * as C from '../core.js';
-import { Icon, Money, NBtn, Back } from '../ui.jsx';
+import { Icon, Money, NBtn, Pill, Back } from '../ui.jsx';
 import { IconDisc } from './parts.jsx';
 import { FilterChips, NetRow } from './period.jsx';
 import { MonthChart } from './MonthChart.jsx';
@@ -85,7 +85,7 @@ export function Breakdown() {
           <div className="hero sm"><Money p={hav} /></div>
           <div className="sub">average amount {word} per month over the last {hk.length} months</div></div>
         <div className="tr"><span className="trl"><Icon n="bars" size={20} />past trends</span>
-          <NBtn onClick={() => C.toggleTrend()}>{C.TREND === 'month' ? 'entire month' : 'till date'}</NBtn></div>
+          <Pill onClick={() => C.toggleTrend()} title="compare whole months, or each month up to today's date">{C.TREND === 'month' ? 'entire month' : 'till date'}</Pill></div>
         <MonthChart rows={C.shareRows(C.netFilter(C.ALL))} pick={PICK[C.FLOW]} color={SIDE[C.FLOW]} />
         {latest && <div><NBtn size="medium" kind="elevated" onClick={() => C.viewMonthTxns(latest)}>View {C.MON[+latest.slice(5) - 1]} transactions</NBtn></div>}
       </>}

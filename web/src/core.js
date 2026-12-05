@@ -6,7 +6,11 @@
 let __V = 0; const __subs = new Set();
 export function subscribe(f) { __subs.add(f); return () => __subs.delete(f); }
 export function version() { return __V; }
-function draw() { __V++; __subs.forEach((f) => f()); }
+function draw() {
+  /* the period is the one filter worth keeping between visits: "this month" should not cost two taps every time */
+  try { localStorage.setItem('sl-period', JSON.stringify([RANGE, CF, CT])); } catch (_) { /* no storage: nothing to keep */ }
+  __V++; __subs.forEach((f) => f());
+}
 let TOAST = '';
 function toast(msg) { TOAST = msg; draw(); clearTimeout(toast._t);
   toast._t = setTimeout(() => { TOAST = ''; draw(); }, Math.min(20000, 3200 + String(msg).length * 22)); }
@@ -623,6 +627,8 @@ openTag = __wrapBack(openTag); openMerchant = __wrapBack(openMerchant); openPers
 
 /* ?v=account opens a screen directly — used when the accounts list switches to another account */
 (()=>{const v=new URLSearchParams(location.search).get('v');
+  try{const p=JSON.parse(localStorage.getItem('sl-period')||'null');
+    if(Array.isArray(p)&&(['all','S','C'].includes(p[0])||PRESETS.some(x=>x[0]===p[0]))){[RANGE,CF,CT]=[p[0],p[1]||'',p[2]||''];}}catch(_){}
   if(v==='account'){TAB='accounts';DET='account';}else if(v==='txns'){TAB='txns';}
   /* ?v=txn[&ref=..] opens one transaction (default: the newest spend) */
   else if(v==='txn'){TAB='txns';DET='txn';TXNREF=new URLSearchParams(location.search).get('ref')||((ALL.filter(x=>x.f==='s').slice(-1)[0])||{}).ref;}

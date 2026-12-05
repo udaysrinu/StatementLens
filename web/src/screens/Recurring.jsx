@@ -35,7 +35,7 @@ export function Recurring() {
           <button key={x.merchant} className={`row ${C.DET === 'tagdetail' && C.MERVIEW === x.merchant ? 'cur' : ''}`}
             aria-current={C.DET === 'tagdetail' && C.MERVIEW === x.merchant ? 'true' : undefined} onClick={() => C.openMerchant(x.merchant)}>
             <IconDisc icon={C.catIcon(C.rowCat(x.merchant))} />
-            <span className="rm"><span className="rn">{x.merchant}</span><span className="rs">{x.months} months · the {C.ord(x.usual_day)}</span></span>
+            <span className="rm"><span className="rn">{x.merchant}</span><span className="rs">{x.months} months · {x.next_expected ? `next ~${C.shortDate(x.next_expected)}` : `the ${C.ord(x.usual_day)}`}</span></span>
             <span className="rr"><span className="ra"><Money p={x.median} /></span></span>
             <Icon n="chev" size={16} style={{ color: 'var(--ink3)', flex: 'none' }} />
           </button>))}</div>
