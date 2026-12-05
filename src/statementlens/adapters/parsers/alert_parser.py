@@ -105,10 +105,20 @@ _SBI_HAS_BY = re.compile(
 # Requires "Successful" so a failed transfer receipt is not booked.
 #: SBI's UPI SMS: "Dear UPI user A/C X1234 debited by 20.00 on date 15Nov26 trf to SAMPLE CAFE HOUS
 #: Refno 111122223333 If not u? call-...". The date is run together (15Nov26) and the payee is cut at 16.
+#: The YONO / net-banking transfer SMS is the same sentence with small differences, so one pattern reads
+#: both: "your A/c X1234-debited by Rs300000.0 on 09Nov26 transfer to SOME PAYEE Ref No 631300000003".
 _SBI_UPI_SMS = re.compile(
-    r"A/C\s*X*(?P<acct>\d{3,})\s+(?P<dir>debited|credited)\s+by\s+(?:Rs\.?\s*|INR\s*)?(?P<amt>[\d,]+(?:\.\d{1,2})?)"
-    r"\s+on\s+date\s+(?P<d>\d{1,2})(?P<m>[A-Za-z]{3})(?P<y>\d{2})"
-    r"\s+(?:trf\s+to|trf\s+from|by|from)\s+(?P<merchant>.+?)\s+Ref\s*no\s*(?P<ref>\d{6,})",
+    r"A/C\s*X*(?P<acct>\d{3,})[\s-]+(?P<dir>debited|credited)\s+by\s+(?:Rs\.?\s*|INR\s*)?(?P<amt>[\d,]+(?:\.\d{1,2})?)"
+    r"\s+on\s+(?:date\s+)?(?P<d>\d{1,2})(?P<m>[A-Za-z]{3})(?P<y>\d{2})"
+    r"\s+(?:(?:trf|transfer)\s+(?:to|from)|by|from)\s+(?P<merchant>.+?)\s+Ref\s*no\.?\s*(?P<ref>\d{6,})",
+    re.IGNORECASE)
+
+#: SBI debit-card swipe: "transaction number 631300000004 for Rs.1500.00 by SBI Debit Card X1234 at
+#: 00000001 on 09Nov26". The digits after "Card" are the CARD's, not the account's, so they are not
+#: used as the account hint; the alert routes to the bank's account instead.
+_SBI_DEBIT_CARD = re.compile(
+    r"transaction\s+number\s+(?P<ref>\d{6,})\s+for\s+(?:Rs\.?|INR)\s*(?P<amt>[\d,]+(?:\.\d{1,2})?)"
+    r"\s+by\s+SBI\s+Debit\s+Card\s+X*\d{3,}\s+at\s+(?P<merchant>.+?)\s+on\s+(?P<d>\d{1,2})(?P<m>[A-Za-z]{3})(?P<y>\d{2})",
     re.IGNORECASE)
 
 #: SBI's UPI reversal SMS: "ur A/cX1234 credited with Rs190 on 09Oct26 against reversal of txn
@@ -299,6 +309,18 @@ _PAYEE = (re.compile(r"\bsent\s+to\s+(?P<p>[A-Za-z][A-Za-z .&]{2,40}?)(?=\s+[A-Z
 _CHANNEL = re.compile(r"\b(NEFT|RTGS|IMPS|UPI|NACH|ECS|ATM|POS)\b", re.IGNORECASE)
 
 
+#: For patterns that capture neither: "(IMPS Ref no 631300000001)", "with UTR SBIN000000000001", and the
+#: alert's own account "a/c no. XXXXXXXX1234" (the first one named; a counterparty's comes later).
+#: A reference must contain a digit, so "Reference Customer" is never taken for one.
+_REF_ANY = re.compile(r"\b(?:UTR|Ref(?:erence)?\s*(?:no|number|#)?)\.?\s*:?\s*(?=[A-Z0-9]*\d)([A-Z0-9]{8,22})\b", re.IGNORECASE)
+_ACCT_ANY = re.compile(r"\bA/?c(?:\s*no\.?)?\s*:?\s*[Xx*]+(\d{3,})", re.IGNORECASE)
+
+
+def _first(rx, body: str) -> str:
+    m = rx.search(body)
+    return m.group(1) if m else ""
+
+
 def _fallback_payee(body: str) -> str:
     """A readable name for an alert whose pattern captured no merchant: the payee, else the channel."""
     for rx in _PAYEE:
@@ -325,6 +347,7 @@ def parse_alert(text: str, *, subject: str = "") -> Optional[AlertTxn]:
         return None
 
     for name, rx in (("sbi_upi_sms", _SBI_UPI_SMS), ("sbi_upi_reversal", _SBI_UPI_REVERSAL),
+                     ("sbi_debit_card", _SBI_DEBIT_CARD),
                      ("icici_card", _ICICI_CARD), ("icici_card_sms", _ICICI_CARD_SMS),
                      ("hdfc", _HDFC), ("hdfc_at", _HDFC_TXN_AT),
                      ("sbi", _SBI), ("sbi_for", _SBI_HAS_FOR), ("sbi_by", _SBI_HAS_BY),
@@ -341,7 +364,7 @@ def parse_alert(text: str, *, subject: str = "") -> Optional[AlertTxn]:
         # Some formats carry no direction word: a card purchase and an outgoing fund transfer are
         # both always debits. The bank-agnostic pattern may capture the word in either of two spots.
         word = (g.get("dir") or g.get("dir2") or "")
-        if name in ("hdfc_at", "yono", "spent_on", "icici_card", "icici_card_sms"):
+        if name in ("hdfc_at", "yono", "spent_on", "icici_card", "icici_card_sms", "sbi_debit_card"):
             direction = Direction.DEBIT
         elif _SPENT_WORDING.search(body):
             # "was spent on" / "charged to" states the direction in plain words; trust it over a
@@ -359,6 +382,7 @@ def parse_alert(text: str, *, subject: str = "") -> Optional[AlertTxn]:
             txn_date=when,
             merchant=_clean_merchant(g.get("merchant")) or _fallback_payee(body),
             # digits only: RBL prints the card as "(...1220)", which leaked a ")" into the hint
-            account_hint=re.sub(r"\D", "", g.get("last4") or g.get("acct") or "")[-4:],
-            source=name, ref=g.get("ref") or "")
+            account_hint=re.sub(r"\D", "", g.get("last4") or g.get("acct") or _first(_ACCT_ANY, body))[-4:],
+            # the reference is what pairs a live row with its statement line; take it wherever it is
+            source=name, ref=g.get("ref") or _first(_REF_ANY, body))
     return None

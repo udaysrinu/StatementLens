@@ -98,7 +98,7 @@ def test_a_reread_rebuilds_live_rows_instead_of_adding_renamed_copies():
         app.repo._conn.execute("UPDATE txns SET description='alert', content_hash='stale' WHERE provisional=1")
         app.ingest_alerts(sources=[_Src([neft])])
         live = [(t.amount.minor, t.description) for t in app.repo.all("SBI ••5678") if t.provisional]
-        assert live == [(1500000, "Some Payee")]
+        assert live == [(1500000, "Some Payee · Ref SBIN000000000001")]   # the UTR pairs it with the statement line
 
 
 def test_same_swipe_by_sms_and_email_is_kept_once_but_two_real_coffees_stay_two():
@@ -117,3 +117,33 @@ def test_same_swipe_by_sms_and_email_is_kept_once_but_two_real_coffees_stay_two(
         app.ingest_alerts(sources=[_Src(msgs)])
         live = sorted(t.amount.minor for t in app.repo.all("ICICI ••3456") if t.provisional)
         assert live == [2000, 2000, 123000]
+
+
+def test_sbi_transfer_and_debit_card_sms_parse_with_their_references():
+    """Bank transfers were missing from the live rows: the YONO wording and debit-card swipes were not
+    read at all, and IMPS / NEFT alerts lost the reference that pairs them with the statement line.
+    Made-up messages in SBI's formats."""
+    from statementlens.adapters.parsers.alert_parser import parse_alert
+    cases = {
+        "Dear SBI User, your A/c X1234-debited by Rs300000.0 on 09Nov26 transfer to SOME PAYEE Ref No "
+        "631300000003. If not done by u, fwd this SMS to 9223008333-SBI":
+            ("debit", 300_000_00, "1234", "631300000003", "SOME PAYEE"),
+        "Your a/c no. XXXXXXXX1234 is debited for Rs.300000.00 on 09-11-26 and a/c XXXXXXXX987 credited "
+        "(IMPS Ref no 631300000001). -SBI":
+            ("debit", 300_000_00, "1234", "631300000001", "IMPS transfer"),
+        "Dear Customer, INR 2,00,000.00 credited to your A/c No XX1234 on 14/11/26 through NEFT with UTR "
+        "SURYN00000000001 by SAMPLE SMALL FINANCE BANK, INFO: RETURN-SBI":
+            ("credit", 200_000_00, "1234", "SURYN00000000001", "NEFT transfer"),
+        # the digits after "Card" are the card's, so they must not be used to pick the account
+        "Dear Customer, transaction number 631300000004 for Rs.1500.00 by SBI Debit Card X9876 at 00000001 "
+        "on 09Nov26 at 10:10:10. -SBI":
+            ("debit", 1_500_00, "", "631300000004", "00000001"),
+    }
+    for sms, (direction, minor, hint, ref, payee) in cases.items():
+        p = parse_alert(sms)
+        assert p is not None, sms[:50]
+        assert (p.direction.value, p.amount_minor, p.account_hint, p.ref, p.merchant) == (direction, minor, hint, ref, payee)
+    # a word after "Reference" is not a reference number
+    p = parse_alert("Dear Customer, Your A/C XXXXX1234 has a debit by transfer of Rs 500.00 on 09/11/26. "
+                    "Reference Customer care for queries.-SBI")
+    assert p is not None and p.ref == ""
