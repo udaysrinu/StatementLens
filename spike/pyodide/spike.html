@@ -1,0 +1,90 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>StatementLens in the browser: feasibility</title>
+<pre id="out">loading…</pre>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" integrity="sha384-i3R37b3tF+HWudsUf1VSEOY2YxwSNMqY8DQa9Z0O3xh+NkJ9o+yjcGyIi5huj+nB" crossorigin="anonymous"></script>
+<script type="module">
+// Can the unchanged Python pipeline unlock and read a password-locked statement inside a browser?
+// Loads Pyodide (Python compiled to WebAssembly), the same statementlens + inboxkit sources as the
+// desktop app, and two made-up PDFs. Only the unlock step differs: pdfminer (pure Python) instead of
+// pikepdf (native), because a browser cannot load native libraries.
+const out = document.getElementById('out'), T = {}, t0 = performance.now();
+// each step is also reported to the local test server's log, so a headless run can be followed
+const mark = (k) => { T[k] = Math.round(performance.now() - t0); fetch('/progress?step=' + k + '&ms=' + T[k]).catch(() => {}); };
+try {
+  const py = await loadPyodide();
+  mark('python_ready_ms');
+  await py.loadPackage(['micropip', 'sqlite3']);
+  const micropip = py.pyimport('micropip');
+  await micropip.install(['pdfminer.six', 'pillow']);
+  await micropip.install.callKwargs('pdfplumber', { deps: false });   // its pypdfium2 dependency is native; unused for text
+  mark('packages_ready_ms');
+  py.FS.mkdirTree('/app');
+  py.unpackArchive(await (await fetch('pkg.zip')).arrayBuffer(), 'zip', { extractDir: '/app' });
+  for (const f of ['demo-aes256.pdf', 'demo-aes128.pdf', 'demo-big.pdf', 'hints.json'])
+    py.FS.writeFile('/app/' + f, new Uint8Array(await (await fetch(f)).arrayBuffer()));
+  mark('code_loaded_ms');
+  const result = await py.runPythonAsync(`
+import io, json, sys, time, types
+sys.path.insert(0, "/app")
+sys.modules.setdefault("pypdfium2", types.ModuleType("pypdfium2"))   # pdfplumber imports it only to draw pages
+import pdfplumber
+from inboxkit.passwords import candidates
+from statementlens.app import App
+
+
+class BrowserUnlock:
+    """Decryptor + TextExtractor on pdfminer alone. Same text as the desktop app: pdfplumber reads both."""
+    def __init__(self):
+        self.tried, self._pw = 0, {}
+
+    def decrypt(self, data, hints):
+        for pw in [""] + candidates(hints):
+            self.tried += 1
+            try:
+                with pdfplumber.open(io.BytesIO(data), password=pw) as pdf:
+                    len(pdf.pages)
+            except Exception as e:                     # wrong password: pdfminer's PDFPasswordIncorrect, wrapped
+                if "Password" in repr(e) or "password" in repr(e):
+                    continue
+                raise
+            self._pw[hash(data)] = pw
+            return data
+        raise RuntimeError("no derived password opened the file")
+
+    def extract(self, data):
+        with pdfplumber.open(io.BytesIO(data), password=self._pw.get(hash(data), "")) as pdf:
+            return "\\n".join((p.extract_text() or "") for p in pdf.pages)
+
+
+hints = json.load(open("/app/hints.json"))
+out = {}
+for name in ("demo-aes256.pdf", "demo-aes128.pdf", "demo-big.pdf"):
+    t = time.time()
+    raw = type("R", (), {"source_id": name, "source_name": name, "data": open("/app/" + name, "rb").read()})()
+    app = App(db_path="/tmp/" + name + ".db", source=type("S", (), {"fetch": lambda self, limit=100: [raw]})())
+    app.decryptor = app.extractor = unlock = BrowserUnlock()
+    r = app.ingest(account="Demo Bank", hints=hints)
+    acct = next(iter(r.accounts), "Demo Bank")
+    ds = app.dataset(acct)
+    rows = ds["txns"] if "txns" in ds else ds.get("rows", [])
+    out[name] = {"inserted": r.inserted, "failed": r.failed, "errors": r.errors, "account": acct,
+                 "rows": len(rows), "sum_paise": sum(x["a"] for x in rows),
+                 "first": [(x["d"], x["a"], x["f"], x.get("m", "")) for x in rows[:3]],
+                 "accounts": [a["account"] for a in ds["meta"]["accounts"]] if "meta" in ds else None,
+                 "passwords_tried": unlock.tried, "seconds": round(time.time() - t, 2)}
+json.dumps({"python": sys.version.split()[0], "result": out})
+`);
+  mark('done_ms');
+  const got = JSON.parse(result), expected = await (await fetch('expected.json')).json();
+  const same = Object.keys(expected).every((k) => ['inserted', 'failed', 'rows', 'sum_paise', 'account'].every(
+    (f) => JSON.stringify(expected[k][f]) === JSON.stringify(got.result[k][f])) &&
+    JSON.stringify(expected[k].first) === JSON.stringify(got.result[k].first));
+  out.textContent = JSON.stringify({ verdict: same ? 'SAME AS DESKTOP' : 'DIFFERS FROM DESKTOP', timings: T, ...got }, null, 1);
+} catch (e) {
+  mark('failed_ms');
+  out.textContent = JSON.stringify({ verdict: 'FAILED', timings: T, error: String(e && e.message || e).slice(-1800) }, null, 1);
+}
+fetch('/result?d=' + encodeURIComponent(out.textContent.replace(/\s+/g, ' ').slice(0, 3000))).catch(() => {});
+document.title = 'DONE';
+</script>
