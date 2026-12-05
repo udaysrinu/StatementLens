@@ -1,6 +1,6 @@
 # StatementLens on the web: design
 
-Status: proposal, 5 Dec 2026. Nothing below is built except the feasibility test in `spike/pyodide/`.
+Status: milestone 1 is built and checked locally (6 Dec 2026); it is not deployed. Milestones 2 and 3 are still a proposal. See "Milestone 1 as built" at the end.
 
 ## Goal
 
@@ -103,3 +103,71 @@ go to the Python worker instead, which calls the same `App` methods. The screens
 - A domain (or the Vercel address to start), and a Vercel project.
 - A Google Cloud OAuth client of type "Web application" with the site's address as an allowed origin.
 - A decision on the product name shown on Google's consent screen.
+
+## Milestone 1 as built
+
+### What is built
+
+- **The page** (`web/hosted/`): choose or drop PDFs, enter the unlock details, a progress screen that
+  answers for every file, then the same dashboard the desktop app serves. "add statements" on the
+  dashboard returns to the first screen, where "delete my data" empties the browser's store.
+- **The reader** (`web/hosted/public/worker.js`): Pyodide 0.26.4 in a Web Worker runs the unchanged
+  Python pipeline. `src/statementlens/hosted.py` is the one object the worker talks to;
+  `adapters/crypto/pure_pdf.py` opens locked PDFs with pdfplumber alone, because pypdfium2 has no
+  browser build.
+- **Storage**: the SQLite store lives in the browser's IndexedDB (database `/data`). The unlock
+  details are passed to the reader for one import and are never written anywhere.
+- **Corrections**: category, note and split edits go to the worker through the same handlers the local
+  server uses (`adapters/web/api.py`), and survive a reload.
+- **Nothing leaves the browser**: every file, Python and fonts included, is served from the site
+  itself. `vercel.json` sends a Content-Security-Policy that refuses requests to any other host and
+  every inline script.
+
+### Build and run
+
+```
+cd web
+npm ci
+npm run build:hosted          # writes web/hosted-dist (33.6 MB); needs network on the first run
+python3 -m http.server -d hosted-dist 8900    # then open http://127.0.0.1:8900
+```
+
+The build downloads Pyodide's packages, two PyPI wheels and inboxkit's sources, and refuses any file
+whose SHA-256 differs from `pyodide-lock.json` or `web/hosted/runtime.lock.json`.
+`node hosted/build.mjs --update-lock` re-pins after a version change. The plain Python server above
+does not send the security headers; the checks below do.
+
+### Checks
+
+```
+PYTHONPATH=src python3 tests/run.py test_browser_host     # the reader against the desktop pipeline
+node web/hosted/checks/verify-build.mjs                   # clean build, hashes, no third-party URL
+node web/hosted/checks/verify-vercel.mjs                  # vercel.json names that build
+node web/hosted/checks/e2e.mjs import|persist|correct|network|failures|wipe
+node web/hosted/checks/shots.mjs <dir>                    # screenshots, 390 and 1440, light and dark
+```
+
+The e2e checks drive a real headless Chrome under the headers from `vercel.json`, on made-up PDFs
+(`web/hosted/checks/fixtures.py`), and compare the page with what the desktop pipeline reads from the
+same files.
+
+### Not built
+
+- Gmail sign-in (milestone 2) and everything Google verification needs (milestone 3).
+- SMS, the in-app refresh and the net-worth positions view: the page has no mailbox and no Mac.
+- Scanned or image-only PDFs: they are listed as not read, with the reason.
+- Moving data between browsers or devices. Clearing site data deletes the store; there is no export.
+
+### Not tested
+
+Real bank statements in the browser (only made-up ones), a phone, a slow connection's first load
+(the whole site is 33.6 MB, about 17 MB gzipped, and most of it loads before the first file can be read), Safari and Firefox, and Vercel's own
+build machine.
+
+### To deploy (the owner's steps)
+
+1. Push the branch. Create a Vercel project from the repository with the root directory left at the
+   repository root; `vercel.json` already names the install command, build command and output folder.
+2. Open the deployed address, drop one real statement, and check the figures against the desktop app.
+3. For milestone 2: a Google Cloud OAuth client of type "Web application" with that address as an
+   allowed origin, and the name to show on the consent screen.

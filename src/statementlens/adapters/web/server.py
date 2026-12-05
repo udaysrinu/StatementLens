@@ -35,6 +35,10 @@ from urllib.parse import parse_qs, urlparse
 from ..render.app_shell import AppShellRenderer
 from ..render.legacy_shell import LegacyShellRenderer
 from .onboarding import render_onboarding
+from . import api
+
+#: the correction routes api.handle_post answers
+api_routes = ("/api/tag", "/api/tag-many", "/api/note", "/api/split")
 
 _MAX_UPLOAD_BYTES = 25 * 1024 * 1024   # a statement PDF is well under this; refuse anything larger
 
@@ -118,10 +122,8 @@ class _Handler(BaseHTTPRequestHandler):
             getattr(self.app, "refresh_live", lambda: None)()
             return self._json(self.app.dataset(self.account))
         if route == "/api/similar":
-            ref = parse_qs(urlparse(self.path).query).get("ref", [""])[0]
-            if not ref:
-                return self._json({"error": "ref required"}, 400)
-            return self._json(self.app.similar_to(self.account, ref) or {"count": 0})
+            return self._json(*api.similar(self.app, self.account,
+                                           parse_qs(urlparse(self.path).query).get("ref", [""])[0]))
         if route == "/api/conflicts":
             return self._json({"groups": self.app.tag_conflicts(self.account)})
         if route == "/api/health":
@@ -133,45 +135,10 @@ class _Handler(BaseHTTPRequestHandler):
         if not self._authorized():
             return self._send(403, b"forbidden", "text/plain")
         try:
-            if route == "/api/tag":
-                body = self._read_json()
-                tag = body.get("tag")
-                if not tag:
-                    return self._json({"error": "tag required"}, 400)
-                self.app.correct_tag(tag=tag, merchant=body.get("merchant"),
-                                     content_hash=body.get("content_hash"))
-                return self._json({"ok": True})
-
-            if route == "/api/tag-many":
-                body = self._read_json()
-                tag, refs = body.get("tag"), body.get("refs") or []
-                if not tag or not refs:
-                    return self._json({"error": "tag and refs required"}, 400)
-                n = self.app.correct_many(tag=tag, content_hashes=refs)
-                return self._json({"ok": True, "tagged": n})
-
-            if route == "/api/note":
-                body = self._read_json()
-                ref = body.get("content_hash")
-                if not ref:
-                    return self._json({"error": "content_hash required"}, 400)
-                self.app.set_note(ref, body.get("note", ""))
-                return self._json({"ok": True})
-
-            if route == "/api/split":
-                # A shared charge: `mine_minor` is the user's own share of the billed amount. Omitting
-                # it (or sending null) clears the split. The repo validates the range — this is a money
-                # path, so the check belongs below the UI, not in it.
-                body = self._read_json()
-                ref = body.get("content_hash")
-                if not ref:
-                    return self._json({"error": "content_hash required"}, 400)
-                mine = body.get("mine_minor")
-                if mine is None:
-                    self.app.clear_split(ref)
-                    return self._json({"ok": True, "split": None})
-                self.app.set_split(ref, int(mine), body.get("with_whom", ""))
-                return self._json({"ok": True, "split": int(mine)})
+            # tag, tag-many, note, split: shared with the hosted page (adapters/web/api.py)
+            reply = api.handle_post(self.app, route, self._read_json()) if route in api_routes else None
+            if reply is not None:
+                return self._json(*reply)
 
             if route == "/api/ingest":
                 body = self._read_json()

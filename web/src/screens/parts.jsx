@@ -50,7 +50,10 @@ export function Freshness() {
   return (<>
     <div className="fresh">
       <Icon n="bank" size={18} /><span>{text}</span>
-      {C.API && <NBtn kind="link" onClick={refresh} disabled={!!busy}>{busy || 'refresh'}</NBtn>}
+      {/* served locally: check the mailbox again. Hosted: there is no mailbox yet, so add more files. */}
+      {C.API && (C.HOSTED
+        ? <NBtn kind="link" onClick={() => window.SL_HOST.addMore()}>add statements</NBtn>
+        : <NBtn kind="link" onClick={refresh} disabled={!!busy}>{busy || 'refresh'}</NBtn>)}
     </div>
     {failed && <div className="pnote" role="status"><Icon n="clock" size={16} /><span>the last refresh added nothing: {failed}</span></div>}
     {refused.length > 0 && <div className="pnote" role="status"><Icon n="shield" size={16} />

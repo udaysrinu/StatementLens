@@ -1,0 +1,31 @@
+{
+  "note": "Pinned by `node hosted/build.mjs --update-lock`. The build refuses anything that does not match.",
+  "pypi": [
+    {
+      "name": "pdfminer.six",
+      "version": "20251230",
+      "file": "pdfminer_six-20251230-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/65/d7/b288ea32deb752a09aab73c75e1e7572ab2a2b56c3124a5d1eb24c62ceb3/pdfminer_six-20251230-py3-none-any.whl",
+      "sha256": "9ff2e3466a7dfc6de6fd779478850b6b7c2d9e9405aa2a5869376a822771f485"
+    },
+    {
+      "name": "pdfplumber",
+      "version": "0.11.9",
+      "file": "pdfplumber-0.11.9-py3-none-any.whl",
+      "url": "https://files.pythonhosted.org/packages/8b/c8/cdbc975f5b634e249cfa6597e37c50f3078412474f21c015e508bfbfe3c3/pdfplumber-0.11.9-py3-none-any.whl",
+      "sha256": "33ec5580959ba524e9100138746e090879504c42955df1b8a997604dd326c443"
+    }
+  ],
+  "inboxkit": {
+    "tag": "v0.3.7",
+    "url": "https://github.com/udaysrinu/inboxkit/archive/refs/tags/v0.3.7.tar.gz",
+    "files": {
+      "inboxkit/__init__.py": "d9d87ed2850a0dde6be718aa16d844c45892c29531ef4b1ed97eee8970271ca4",
+      "inboxkit/inbox.py": "e526a00f7cbfa29d7e793f470679656b3d1c16762b36b088143db2d913b1370d",
+      "inboxkit/passwords.py": "6aefcda8cd7bb5bd684e02c05893ee931719c4ad14dd25302c2d5530073fd8b6",
+      "inboxkit/pdf.py": "b8d3007780146a36fa64e28fb2734ede1b98d68792a89ca8aebb5c3ffbc343c4",
+      "inboxkit/positions.py": "984462cc50a2a651b337ca0bf8e721e6f5df375474493d89df11949cd52b3a4c",
+      "inboxkit/secrets.py": "67ca2e8864a6d61e89d819d9ccb34568ea1855468f417b7fb5f6437aa31ce076"
+    }
+  }
+}

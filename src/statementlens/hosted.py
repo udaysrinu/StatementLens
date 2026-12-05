@@ -1,0 +1,135 @@
+"""The hosted page's Python side: the whole pipeline behind a few calls a browser worker makes.
+
+On the web there is no server. A Web Worker loads Python (Pyodide), this package and the visitor's
+dropped PDFs, and calls Host. Host is the ordinary App with the pure-Python PDF reader swapped in, so
+parsing, duplicate protection, categories, the SQLite store and the dataset are the desktop code,
+unchanged. Nothing here touches a network: the files and the unlock details arrive as arguments and the
+store is a file in the browser's own storage.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from .adapters.crypto.pure_pdf import PurePdfReader
+from .adapters.web import api
+from .app import App
+
+
+class _OneFile:
+    """A StatementSource holding the one dropped file being read."""
+
+    def __init__(self, name: str, data: bytes):
+        # the same id a folder import gives a file: a hash of its bytes, so one statement dropped
+        # twice (or under two names) is recognised
+        self._raw = type("Raw", (), {"source_id": hashlib.sha256(data).hexdigest()[:16],
+                                     "source_name": name, "data": data})()
+
+    def fetch(self, limit: int = 100):
+        return [self._raw]
+
+
+def _prefs_path(db_path: str) -> Path:
+    db = Path(db_path)
+    return db.with_name(f"{db.stem}.prefs.json")
+
+
+class Host:
+    def __init__(self, db_path: str):
+        self.db_path = db_path
+        self._open()
+
+    def _open(self) -> None:
+        try:
+            names = json.loads(_prefs_path(self.db_path).read_text(encoding="utf-8")).get("own_names") or []
+        except (OSError, ValueError):
+            names = []
+        self.app = App(db_path=self.db_path, own_names=names)
+        self.app.decryptor = self.app.extractor = PurePdfReader()
+
+    # ---- who this is -------------------------------------------------------------------------
+    def set_name(self, name: str) -> None:
+        """Remember the holder's name: it labels the page and marks transfers to themself, which are
+        neither income nor spending. Kept beside the store; it is not a secret."""
+        name = (name or "").strip()
+        if not name:
+            return
+        prefs = self.app.prefs()
+        prefs["own_names"], prefs["owner"] = [name], name.split()[0]
+        _prefs_path(self.db_path).write_text(json.dumps(prefs), encoding="utf-8")
+        self._open()
+
+    # ---- reading files -----------------------------------------------------------------------
+    def ingest_file(self, name: str, data: bytes, hints: Dict[str, Any]) -> Dict[str, Any]:
+        """Read one dropped PDF. Always answers what happened to it; nothing is dropped silently.
+
+        status: read | position | duplicate | skipped | failed
+        """
+        self.app._source = _OneFile(name, bytes(data))
+        try:
+            r = self.app.ingest(account="Account", hints=hints or {}, limit=1)
+        except Exception as e:                                  # one bad file must not end the batch
+            return {"name": name, "status": "failed", "rows": 0, "reason": f"{type(e).__name__}: {e}"}
+        accounts = sorted(r.accounts)
+        if r.inserted:
+            return {"name": name, "status": "read", "rows": r.inserted, "accounts": accounts, "reason": ""}
+        if r.positions:
+            return {"name": name, "status": "position", "rows": 0, "reason": "a loan, deposit or pension statement"}
+        if r.failed:
+            why = r.errors[0].split(": ", 1)[-1] if r.errors else "could not be read"
+            if "could not decrypt" in why:
+                why = "locked: none of the passwords built from your details opened it"
+            return {"name": name, "status": "failed", "rows": 0, "reason": why}
+        if r.skipped:
+            return {"name": name, "status": "skipped", "rows": 0, "reason": r.skipped[0].get("message", "not a statement")}
+        if r.duplicate:
+            return {"name": name, "status": "duplicate", "rows": 0, "reason": "already imported"}
+        return {"name": name, "status": "skipped", "rows": 0, "reason": "no transactions found in it"}
+
+    # ---- the dashboard -----------------------------------------------------------------------
+    def accounts(self) -> List[Dict[str, Any]]:
+        return self.app.accounts()
+
+    def has_data(self) -> bool:
+        return bool(self.app.stats().get("transactions", 0))
+
+    def default_account(self) -> Optional[str]:
+        """The busiest bank account, else the busiest account: what the page opens on."""
+        accs = self.accounts()
+        return next((a["account"] for a in accs if not a.get("is_card")), accs[0]["account"] if accs else None)
+
+    def dataset_json(self, account: Optional[str] = None) -> str:
+        known = {a["account"] for a in self.accounts()}
+        account = account if account in known else self.default_account()
+        if account is None:
+            raise ValueError("nothing imported yet")
+        # the same escaping the desktop renderer applies before the JSON goes into a <script> tag
+        return json.dumps(self.app.dataset(account), separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+
+    def api(self, route: str, body: Dict[str, Any], account: Optional[str] = None) -> Dict[str, Any]:
+        """The dashboard's corrections, answered here instead of by a local server."""
+        try:
+            if route == "/api/similar":
+                payload, _ = api.similar(self.app, account or self.default_account(), (body or {}).get("ref", ""))
+                return payload
+            reply = api.handle_post(self.app, route, body or {})
+        except ValueError as e:
+            return {"error": str(e)}
+        if reply is None:
+            return {"error": f"unknown route {route}"}
+        return reply[0]
+
+    def wipe(self) -> None:
+        """Delete everything held for this visitor: the store and every file beside it.
+
+        Nothing is recreated. Opening a store again would write an empty database back, and "delete my
+        data" must leave no file at all; this Host is finished, and the page starts a new one.
+        """
+        self.app.repo._conn.close()
+        folder, stem = Path(self.db_path).parent, Path(self.db_path).stem
+        for f in folder.iterdir():
+            if f.name.startswith(stem + "."):
+                f.unlink()
+        self.app = None

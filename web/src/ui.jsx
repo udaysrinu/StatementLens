@@ -32,6 +32,9 @@ export const dark = () => C.isDark();
  'secondary' (ink, the owner's choice); a toggle is 'secondary' when ON and 'primary' when off, so the
  picked chip fills with ink, as in CRED Money; the lesser action of a pair (Skip, Previous) is 'primary'. */
 export function NBtn({ children, variant = 'secondary', size = 'small', kind = 'elevated', onClick, disabled, fullWidth, ...rest }) {
+  // NeoPOP's link button is white in its light mode (made for dark surfaces), so it vanished on the
+  // white sheet. A text action is the page's own underlined link, which follows the theme tokens.
+  if (kind === 'link') return <button type="button" className="nlink" onClick={onClick} disabled={disabled} {...rest}>{children}</button>;
   return (
     <Button variant={variant} kind={kind} size={size} colorMode={dark() ? 'dark' : 'light'}
       onClick={onClick} disabled={disabled} fullWidth={fullWidth} {...rest}>{children}</Button>

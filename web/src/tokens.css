@@ -23,6 +23,8 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* native pieces (scrollbars, the date picker's icon) follow the theme too */
+html{color-scheme:dark}html[data-theme=light]{color-scheme:light}
 body{background:var(--page);color:var(--ink);font:400 .9375rem/1.5 var(--body);
   -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;min-height:100vh}
 ::selection{background:var(--ink);color:var(--bg)}

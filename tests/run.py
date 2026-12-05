@@ -26,4 +26,6 @@ for name in mods:
             bad += 1
             print(f"FAIL {name}.{fn_name} :: {type(e).__name__} {str(e)[:160]}")
 print(f"{total - bad}/{total} passed")
-sys.exit(1 if bad else 0)
+if total and not bad:
+    print("ALL TESTS PASSED")          # printed only when every test ran and none failed
+sys.exit(0 if total and not bad else 1)

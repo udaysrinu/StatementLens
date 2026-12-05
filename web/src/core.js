@@ -377,7 +377,8 @@ const MAIN=[['accounts','bank','accounts'],['txns','txns','transactions'],['recu
 function totalBalance(){return (M.accounts||[]).filter(a=>!a.is_card&&a.balance!=null).reduce((s,a)=>s+a.balance,0);}
 
 /* ---- account switching: each account is its own dataset, so switching is a page load ---- */
-function accHref(acc,view){return `?t=${encodeURIComponent(API||'')}&a=${encodeURIComponent(acc)}${view?'&v='+view:''}`;}
+function accHref(acc,view){const rest=`a=${encodeURIComponent(acc)}${view?'&v='+view:''}`;
+  return HOST?`?${rest}`:`?t=${encodeURIComponent(API||'')}&${rest}`;}
 
 function stashScroll(){try{sessionStorage.setItem('sl-scroll',window.scrollY)}catch(_){}}
 
@@ -516,10 +517,14 @@ function toggleBill(i){BILLOPEN=BILLOPEN===i?null:i;draw();}
 /* ---- persistence: corrections POST to the local server so they survive reload and re-ingest ---- */
 const OVERRIDE={},NOTES={};
 
-const API=(()=>{const t=new URLSearchParams(location.search).get('t');
+/* The hosted page (web/hosted) has no server: a worker in the page answers the same calls. It sets
+   window.SL_HOST before this module loads, and from here on that stands in for the local server. */
+const HOST=(typeof window!=='undefined'&&window.SL_HOST)||null,HOSTED=!!HOST;
+const API=HOST?'host':(()=>{const t=new URLSearchParams(location.search).get('t');
   return t&&location.protocol.startsWith('http')?t:null;})();
 
-function post(path,body){if(!API)return Promise.resolve({offline:true});
+function post(path,body){if(HOST)return HOST.post(path,body).catch(e=>({error:String(e)}));
+  if(!API)return Promise.resolve({offline:true});
   return fetch(path+'?t='+encodeURIComponent(API),{method:'POST',body:JSON.stringify(body)})
     .then(r=>r.json()).catch(e=>({error:String(e)}));}
 
@@ -594,6 +599,7 @@ function heroDeltaData(R) {
 }
 /* similar transactions for bulk retagging (server-side grouping), and the bulk retag itself */
 function similarFor(ref) {
+  if (HOST) return HOST.similar(ref).then((g) => (g && g.count ? g : null)).catch(() => null);
   if (!API) return Promise.resolve(null);
   return fetch('/api/similar?t=' + encodeURIComponent(API) + '&ref=' + encodeURIComponent(ref))
     .then((r) => r.json()).then((g) => (g && g.count ? g : null)).catch(() => null);
@@ -644,6 +650,7 @@ draw();
 restoreScroll();
 
 export {
+  HOSTED,
   ASSET,
   setAsset,
   netWorth,

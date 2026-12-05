@@ -2,16 +2,21 @@
   "name": "statementlens-web",
   "private": true,
   "type": "module",
-  "description": "StatementLens dashboard on CRED's NeoPOP components. Built output is committed to src/statementlens/adapters/render/web_dist so the Python package needs no Node.",
+  "description": "StatementLens dashboard on CRED's NeoPOP components. `build` writes the bundle the Python package inlines (committed, so it needs no Node); `build:hosted` writes the static site in hosted-dist.",
   "scripts": {
     "build": "vite build",
-    "watch": "vite build --watch"
+    "watch": "vite build --watch",
+    "build:hosted": "node hosted/build.mjs"
   },
   "dependencies": {
     "@cred/neopop-web": "1.0.0",
+    "pyodide": "0.26.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "styled-components": "^5.3.11"
   },
-  "devDependencies": { "vite": "^5.4.0", "@vitejs/plugin-react": "^4.3.0" }
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.0",
+    "vite": "^5.4.0"
+  }
 }
