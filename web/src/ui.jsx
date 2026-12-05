@@ -38,6 +38,10 @@ export function NBtn({ children, variant = 'secondary', size = 'small', kind = '
   );
 }
 
+/** Desktop starts at 1100px: the scroll page becomes a column and details open in a pane beside it. */
+export const WIDE = window.matchMedia('(min-width:1100px)');
+export const isWide = () => WIDE.matches;
+
 /** A toggle (one state of several) as a rounded pill: the plain-CSS look, chosen back over NeoPOP's
  *  block buttons on 23 Nov. Actions (Next, search, view all) stay NeoPOP buttons. */
 export const Pill = ({ on, className = '', children, ...rest }) => (

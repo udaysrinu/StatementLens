@@ -2,9 +2,9 @@
 // to its section, and the pinned tab bar lights the section in view. Drilling into something (a
 // breakdown, a transaction) still opens its own screen, and back returns to the same scroll position.
 // Sections not yet rebuilt in NeoPOP say so and link to the same screen at /legacy.
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as C from './core.js';
-import { Icon, Money, Back } from './ui.jsx';
+import { Icon, Money, Back, WIDE, isWide } from './ui.jsx';
 import { CashFlow } from './screens/CashFlow.jsx';
 import { Accounts, AccountDetail } from './screens/Accounts.jsx';
 import { Transactions, TxnDetail } from './screens/Transactions.jsx';
@@ -76,7 +76,7 @@ function topAlert() {
 
 /* floating asset dock, shown while the accounts section is in view */
 function Dock() {
-  if (C.DET || C.TAB !== 'accounts' || !hasDock()) return null;
+  if ((C.DET && !isWide()) || C.TAB !== 'accounts' || !hasDock()) return null;   // on desktop a detail sits beside the list, not over it
   const items = assetsAvailable(), alert = topAlert();
   return (
     <div className="dock" role="toolbar" aria-label="what to show">
@@ -88,10 +88,11 @@ function Dock() {
 }
 
 function Tabs({ onTab }) {
+  const lit = (k) => (isWide() || !C.DET) && C.TAB === k;      // on desktop the list stays put while a detail is open
   return (
     <nav className="tabs" aria-label="sections">
       {C.MAIN.map(([k, ic, label]) => (
-        <button key={k} className={`tab ${!C.DET && C.TAB === k ? 'on' : ''}`} aria-current={!C.DET && C.TAB === k ? 'true' : undefined}
+        <button key={k} className={`tab ${lit(k) ? 'on' : ''}`} aria-current={lit(k) ? 'true' : undefined}
           onClick={() => onTab(k)}><Icon n={ic} size={24} /><span>{label}</span></button>))}
     </nav>);
 }
@@ -115,64 +116,107 @@ function Sections() {
 }
 
 export function Shell() {
-  const mainScroll = useRef(0), spyPaused = useRef(0), wasDetail = useRef(!!C.DET);
+  const mainScroll = useRef(0), spyPaused = useRef(0), wasDetail = useRef(!!C.DET), col = useRef(null), booted = useRef(false);
+  const [wide, setWide] = useState(WIDE.matches);
+  useEffect(() => {
+    const f = () => setWide(WIDE.matches);
+    WIDE.addEventListener('change', f);
+    return () => WIDE.removeEventListener('change', f);
+  }, []);
 
-  // light the tab whose section is under the pinned bar; the last section wins at the very bottom
+  // light the tab whose section is under the pinned bar; the last section wins at the very bottom.
+  // On desktop the list column scrolls on its own, so the column is what gets watched.
   useEffect(() => {
     let raf = 0;
+    const box = wide ? col.current : null;
     const spy = () => {
       raf = 0;
-      if (C.DET) return;
-      mainScroll.current = window.scrollY;
+      if (C.DET && !wide) return;
+      if (!wide) mainScroll.current = window.scrollY;
       if (Date.now() < spyPaused.current) return;
       const bar = (document.querySelector('.tabs')?.getBoundingClientRect().bottom || 0) + 8;
-      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const atEnd = box ? box.clientHeight + box.scrollTop >= box.scrollHeight - 2
+        : window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
       let cur = ORDER[0];
       for (const k of ORDER) { const el = document.getElementById(secId(k)); if (el && el.getBoundingClientRect().top <= bar) cur = k; }
       C.setTabInView(atEnd ? ORDER[ORDER.length - 1] : cur);
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(spy); };
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const target = box || window;
+    target.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
-    // ?v=<tab> opens the page at that section
-    const v = new URLSearchParams(location.search).get('v');
-    if (C.DET) window.scrollTo(0, 0);
-    else if (ORDER.includes(v) && v !== ORDER[0]) document.getElementById(secId(v))?.scrollIntoView();
+    if (!booted.current) {                                  // ?v=<tab> opens the page at that section, once
+      booted.current = true;
+      const v = new URLSearchParams(location.search).get('v');
+      if (C.DET) window.scrollTo(0, 0);
+      else if (ORDER.includes(v) && v !== ORDER[0]) toSection(v, 'auto');
+    }
     spy();
-    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
-  }, []);
+    return () => { target.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
+  }, [wide]);
 
-  // coming back from a drilled-in screen lands where you left the page; opening one starts at its top,
-  // after any field that focuses itself on mount (NeoPOP's SearchBar does) has pulled the page down
-  const lastDet = useRef(C.DET);
+  // Phone: coming back from a drilled-in screen lands where you left the page; opening one starts at its
+  // top, after any field that focuses itself on mount (NeoPOP's SearchBar does) has pulled the page down.
+  // Desktop: the list never leaves, so only the pane goes back to its top when it shows something else.
+  const shown = `${C.DET}|${C.TXNREF}|${C.TAGVIEW}|${C.MERVIEW}`;
+  const lastShown = useRef(shown), lastDet = useRef(C.DET);
   useLayoutEffect(() => {
-    if (wasDetail.current && !C.DET) window.scrollTo(0, mainScroll.current);
+    if (wide) { if (shown !== lastShown.current) window.scrollTo(0, 0); }
+    else if (wasDetail.current && !C.DET) window.scrollTo(0, mainScroll.current);
     else if (C.DET && C.DET !== lastDet.current) window.scrollTo(0, 0);
-    wasDetail.current = !!C.DET; lastDet.current = C.DET;
+    wasDetail.current = !!C.DET; lastDet.current = C.DET; lastShown.current = shown;
   });
 
+  // scroll the page (phone) or the list column (desktop) to a section. The column is moved by its own
+  // offset: scrollIntoView would also drag the window, and with it the pane.
+  function toSection(k, behavior = 'smooth') {
+    const el = document.getElementById(secId(k)), box = WIDE.matches ? col.current : null;
+    if (box) {
+      const under = (document.querySelector('.tabs')?.offsetHeight || 0) + 6;
+      const top = k === ORDER[0] ? 0 : box.scrollTop + (el ? el.getBoundingClientRect().top : 0) - box.getBoundingClientRect().top - under;
+      box.scrollTo({ top, behavior });
+    } else if (k === ORDER[0]) window.scrollTo({ top: 0, behavior });   // the first section opens at the very top, band included
+    else el?.scrollIntoView({ behavior, block: 'start' });
+  }
+
   const onTab = (k) => {
-    const scrollTo = () => {
+    const move = () => {
       spyPaused.current = Date.now() + 700;               // don't flicker through the sections passed on the way
       C.setTabInView(k);
-      // the first section opens the page at its very top, header band included
-      if (k === ORDER[0]) window.scrollTo({ top: 0, behavior: 'smooth' });
-      else document.getElementById(secId(k))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toSection(k);
     };
-    if (C.DET) { C.go(k); requestAnimationFrame(scrollTo); } else scrollTo();
+    if (C.DET && !wide) { C.go(k); requestAnimationFrame(move); } else move();
   };
 
   const Detail = C.DET ? DETAILS[C.DET] : null;
+  const detail = C.DET ? (Detail ? <Detail /> : <NotYet what={NAMES[C.DET] || C.DET} />) : null;
+  const toast = C.TOAST && <div className="toast on" role="status">{C.TOAST}</div>;
+  if (wide) {
+    return (
+      <div className={`app ${C.HUSH ? 'hush' : ''}`}>
+        <WeaveDefs />
+        <div className="col" ref={col}>
+          <Band />
+          <Tabs onTab={onTab} />
+          <main className="sheet"><Sections /></main>
+          <Dock />
+        </div>
+        {/* never empty: with nothing opened it answers the first question, where the money went.
+            Back shows only once you have drilled past the pane's first screen. */}
+        <section className={`pane ${C.DSTACK.length ? '' : 'root'}`} aria-label="detail">
+          {detail || <Breakdown />}
+        </section>
+        {toast}
+      </div>);
+  }
   return (
     <div className={`app ${C.HUSH ? 'hush' : ''}`}>
       <WeaveDefs />
       <Band />
       <Tabs onTab={onTab} />
-      <main className="sheet">
-        {C.DET ? (Detail ? <Detail /> : <NotYet what={NAMES[C.DET] || C.DET} />) : <Sections />}
-      </main>
+      <main className="sheet">{detail || <Sections />}</main>
       <Dock />
-      {C.TOAST && <div className="toast on" role="status">{C.TOAST}</div>}
+      {toast}
     </div>);
 }
 

@@ -6,6 +6,7 @@ reads it.
 """
 import json
 import re
+from pathlib import Path
 
 from statementlens.adapters.render.app_shell import AppShellRenderer, _DIST
 
@@ -42,3 +43,34 @@ def test_placeholders_inside_the_data_are_never_filled():
         data = json.loads(raw.replace("<\\/", "</"))
         assert data["txns"][0]["m"] == "__JS__ __FONTS__" and data["meta"]["account"] == "__DATA__ __JS__"
         assert page.count('<script type="application/json" id="data">') == 1
+
+
+def test_desktop_split_view_is_wired():
+    """At 1100px and up the scroll page is a column and details open in a pane beside it. A CSS-only or
+    JSX-only half would ship a hidden pane or an unstyled one, so both halves are checked."""
+    web = Path(__file__).resolve().parents[1] / "web" / "src"
+    css, shell = (web / "app.css").read_text(), (web / "Shell.jsx").read_text()
+    assert "@media (min-width:1100px)" in css and ".pane{display:none}" in css
+    assert ".pane.root .back{display:none}" in css          # back only after drilling past the first screen
+    assert "className={`pane " in shell and "<Breakdown />" in shell   # the pane is never empty
+    assert "(min-width:1100px)" in (web / "ui.jsx").read_text()        # one breakpoint, shared with the CSS
+    # the bundle that ships was rebuilt after the change
+    dist = Path(__file__).resolve().parents[1] / "src" / "statementlens" / "adapters" / "render" / "web_dist"
+    assert ".pane.root .back{display:none}" in (dist / "app.css").read_text()
+
+
+def test_render_accepts_the_owner_name_so_an_export_matches_the_served_page():
+    """`render` had no --own-name, so an exported file counted transfers to yourself as spending."""
+    import tempfile
+    from datetime import date
+    from statementlens.app import App
+    from statementlens.cli import main
+    from statementlens.domain.models import Direction, Statement, Transaction
+    from statementlens.domain.money import Money
+    with tempfile.TemporaryDirectory() as tmp:
+        db, out = str(Path(tmp) / "t.db"), str(Path(tmp) / "o.html")
+        App(db_path=db).repo.save_statement(Statement("Demo Bank ••1234", "s", "a.pdf", "p", (
+            Transaction(date(2026, 10, 2), "UPI/DR/1/ASHA RAO/SBIN/asha@upi/self", Money(40_000_00, "INR"), Direction.DEBIT,
+                        merchant="Asha Rao", balance=Money(60_000_00, "INR")),)))
+        assert main(["--db", db, "render", "--account", "Demo Bank ••1234", "--own-name", "Asha Rao", "--out", out]) == 0
+        assert Path(out).read_text().count("<html") == 1

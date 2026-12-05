@@ -328,3 +328,19 @@
 .pillb.tagpill.on{background:var(--ink);color:var(--bg)}   /* one category picked out of many: filled */
 @media (prefers-reduced-motion:reduce){.pillb{transition:none}}
 
+/* ---- desktop (1100px and up): the scroll page is a column, details open in a pane beside it ---- */
+.pane{display:none}
+@media (min-width:1100px){
+  .app{max-width:1360px;flex-direction:row;align-items:flex-start;background:transparent;padding:24px;gap:24px}
+  .col{flex:0 0 448px;position:sticky;top:24px;height:calc(100vh - 48px);overflow-y:auto;overscroll-behavior:contain;
+    display:flex;flex-direction:column;background:var(--band);border-radius:20px;scrollbar-width:thin}
+  .col .section:last-child{min-height:0}
+  .pane{display:block;flex:1;min-width:0;min-height:calc(100vh - 48px);background:var(--bg);border-radius:20px;padding:28px 40px 56px}
+  .pane .view{max-width:720px;margin:0 auto}
+  .pane.root .back{display:none}
+  /* what the pane is showing, marked in the list */
+  .row.cur,.frow.cur{background:var(--sel);border-radius:12px;margin-inline:-12px;padding-inline:12px;width:calc(100% + 24px)}
+  /* the dock floats over the list column, not the middle of the window */
+  .dock{left:calc(max(0px,(100vw - 1360px)/2) + 248px);width:424px;bottom:38px}   /* 14px inside the column's bottom edge */
+}
+

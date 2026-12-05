@@ -32,7 +32,8 @@ export function Recurring() {
         </div>
         <div className="st"><h2>all {n}</h2></div>
         <div className="rlist">{list.map((x) => (
-          <button key={x.merchant} className="row" onClick={() => C.openMerchant(x.merchant)}>
+          <button key={x.merchant} className={`row ${C.DET === 'tagdetail' && C.MERVIEW === x.merchant ? 'cur' : ''}`}
+            aria-current={C.DET === 'tagdetail' && C.MERVIEW === x.merchant ? 'true' : undefined} onClick={() => C.openMerchant(x.merchant)}>
             <IconDisc icon={C.catIcon(C.rowCat(x.merchant))} />
             <span className="rm"><span className="rn">{x.merchant}</span><span className="rs">{x.months} months · the {C.ord(x.usual_day)}</span></span>
             <span className="rr"><span className="ra"><Money p={x.median} /></span></span>

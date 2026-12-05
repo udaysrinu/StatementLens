@@ -4,8 +4,11 @@
 import React from 'react';
 import { ElevatedCard } from '@cred/neopop-web/lib/components';
 import * as C from '../core.js';
-import { Icon, Money, Highlighted, NBtn } from '../ui.jsx';
+import { Icon, Money, Highlighted, NBtn, isWide } from '../ui.jsx';
 import { PeriodPanel } from './period.jsx';
+
+/* desktop: is the pane beside the list showing this flow's breakdown (it is the pane's default too) */
+const showing = (k) => isWide() && (!C.DET || C.DET === 'breakdown') && C.FLOW === k;
 
 const BAR = { in: { cls: 'in', code: 'i' }, inv: { cls: 'inv', code: 'v' }, out: { cls: 'out', code: 's' } };
 const edge = (cls) => ({ bottom: `var(--${cls}S)`, right: `var(--${cls}S)` });
@@ -39,7 +42,7 @@ function FlowRows({ R }) {
   return (
     <div className="rlist">
       {rows.map(([k, label, amt]) => (
-        <button key={k} className="frow" onClick={() => C.setFlow(k)}>
+        <button key={k} className={`frow ${showing(k) ? 'cur' : ''}`} aria-current={showing(k) ? 'true' : undefined} onClick={() => C.setFlow(k)}>
           <span className="fn">{label}</span>
           <span className="fr">
             <span className="fa"><Money p={amt} /><Icon n="chev" size={16} /></span>

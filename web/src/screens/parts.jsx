@@ -19,7 +19,8 @@ export function TxRow({ t, withDate = true }) {
   const split = t.mine != null ? `split · ${C.fmtK(t.mine)} mine` : null;
   const sub = [t.c, t.f === 'x' ? 'self' : null, split, t.note ? 'note' : null].filter(Boolean).join(' · ');
   return (
-    <button className="row" onClick={() => C.openTxn(t.ref)}>
+    <button className={`row ${C.DET === 'txn' && C.TXNREF === t.ref ? 'cur' : ''}`} aria-current={C.DET === 'txn' && C.TXNREF === t.ref ? 'true' : undefined}
+      onClick={() => C.openTxn(t.ref)}>
       <IconDisc icon={C.catIcon(t.c)} />
       <span className="rm"><span className="rn">{t.m || t.desc}</span>
         <span className="rs">{sub}{t.p ? <span className="live" title="from a bank SMS or alert; the monthly statement will confirm it">live</span> : null}</span></span>

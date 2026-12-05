@@ -65,6 +65,9 @@ def main(argv=None) -> int:
     rnd.add_argument("--account", required=True)
     rnd.add_argument("--out", default="out/dashboard.html")
     rnd.add_argument("--currency", default="INR")
+    rnd.add_argument("--own-name", dest="own_names", nargs="*",
+                     help="your name(s) as they appear in narrations, so transfers to yourself are not "
+                          "counted as spending (the same option as `serve`)")
 
     srv = sub.add_parser("serve", help="open the dashboard in your browser (local only)")
     # Optional: the dashboard has an account switcher, so the flag only picks which one opens first.
@@ -147,7 +150,9 @@ def main(argv=None) -> int:
             return 2
         return 0
     if args.cmd == "render":
-        app = App(db_path=args.db)
+        # without the owner's name an export counted self-transfers as spending, so its totals
+        # disagreed with the served page
+        app = App(db_path=args.db, own_names=getattr(args, "own_names", None))
         path = app.render(args.account, args.out, args.currency)
         print("rendered ->", path)
         return 0
