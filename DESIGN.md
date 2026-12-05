@@ -195,19 +195,19 @@ components:
     rounded: "{rounded.pill}"
     padding: "0 16px 0 18px"
     height: "42px"
-  tag-chip:
+  category-pill:
     backgroundColor: "{colors.bg}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.none}"
-    padding: "0 22px"
-    height: "60px"
-  tag-chip-selected:
+    rounded: "{rounded.pill}"
+    padding: "0 16px"
+    height: "44px"
+  category-pill-selected:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.bg}"
-    rounded: "{rounded.none}"
+    rounded: "{rounded.pill}"
   tab:
     textColor: "{colors.ink2}"
-    height: "72px"
+    height: "60px"
     typography: "{typography.tab}"
   tab-active:
     textColor: "{colors.ink}"
@@ -237,7 +237,7 @@ components:
   sheet:
     backgroundColor: "{colors.bg}"
     rounded: "{rounded.sheet}"
-    padding: "24px 20px 48px"
+    padding: "18px 16px 40px"
   toast:
     backgroundColor: "{colors.np}"
     textColor: "{colors.onnp}"
@@ -247,6 +247,11 @@ components:
 
 # Design System: StatementLens
 
+> Updated 5 Dec 2026 for the NeoPOP build (React + `@cred/neopop-web`): the Overview, Layout, Shapes,
+> Components and Do's sections describe the shipped page. The YAML block above is only partly
+> updated: its `typography`, `spacing` and `button-*` entries still record the earlier plain-CSS scale.
+> Read sizes from `web/src/app.css` until that block is regenerated.
+
 ## Overview
 
 **Creative North Star: "The Reconciling Sheet"**
@@ -255,14 +260,14 @@ StatementLens is a calm white sheet of large serif figures, tracked caps and das
 
 The surface is quiet so that a few physical materials can carry the character. Primary buttons are NeoPOP slabs: a flat face on a solid 3D edge that sinks into the edge when pressed. The three money flows are extruded bars printed with a banknote weave. The spend breakdown is a ring standing on a darker, ribbed coin edge. Account pages open under a gold sunburst. Depth is always a solid, blur-free edge, never a soft shadow. Colour is rationed: near-black ink does selection and action, and three flow hues (cobalt incoming, plum spends, peach investments) appear only where that flow is drawn.
 
-It refuses the dashboard-of-cards default: no KPI tiles, no charts in boxes, no left rail of icons. Density is relaxed, at phone scale: 56px icon discs, rows padded 14–22px, a 28px gap between blocks. Motion is spent once. The cash-flow bars grow out of their baseline when the tab opens. Nothing fades in and no figure counts up.
+It refuses the dashboard-of-cards default: no KPI tiles, no charts in boxes, no left rail of icons. The whole product is one scrolling page: Accounts, Transactions, Recurring and Cash flow are sections of it, and the pinned tabs scroll to them. Density is compact, at NeoPOP's scale: 48px icon discs in lists, rows padded 14px, an 18px gap between blocks. Motion is spent once. The cash-flow bars grow out of their baseline when the section opens. Nothing fades in and no figure counts up.
 
 **Key Characteristics:**
-- Grey header band over a white sheet with 18px top corners; on desktop, a 448px list column beside a detail pane.
+- Grey header band over a white sheet with 16px top corners; on desktop, a 448px list column beside a detail pane.
 - Gloock for headings and the hero figure, Figtree for everything else. Labels are tracked uppercase Figtree.
 - Paise stay on every exact figure but recede, through a solid colour mix rather than opacity.
-- Dashed hairlines separate rows. Solid lines are reserved for structure and chart baselines.
-- NeoPOP press, extruded banknote bars, a ribbed 3D donut, a gold sunburst. Depth is always solid.
+- Transaction, recurring and account rows stand apart by spacing alone. Dashed hairlines separate legend, flow and key/value lines. Solid lines are reserved for structure and chart baselines.
+- NeoPOP buttons (CRED's own components) for actions, outline pills for every choice and filter, extruded banknote bars, a ribbed 3D donut, a stacked recurring deck. Depth is always solid.
 - Light (CRED's palette) is the default. Dark is the same structure on near-black, toggled from the band.
 
 ## Colors
@@ -338,18 +343,18 @@ The donut and its legend swatches are one flow hue stepped by rank. On light, th
 
 ## Layout
 
-**Phone (default):** one column, centred, up to 480px wide. The band has a 20px gutter and safe-area top padding. It holds the theme button, the balance pill and the lock on one row, then four equal tabs. The sheet (`--bg`) follows, with 18px top corners and 24px/20px padding plus safe-area at the bottom. Inside the sheet, blocks stack with a 28px gap. Filter bars, the dashed divider on transaction detail, and the account sunburst bleed to the sheet's edges (−20px). Below 360px the tabs size to their labels, the pill drops its caption, and the band total shrinks to 1.25rem.
+**Phone (default):** one column, centred, up to 480px wide, one scrolling page. The band has a 16px gutter and safe-area top padding. It holds the theme button, the owner's monogram disc (56px) and the lock on one row, then the hero: a tracked caps label, the figure in Gloock 2.25rem, and a caps line dating that figure. The four tabs follow and pin to the top of the screen while the page scrolls (60px tall, 24px icons, 0.625rem caps). The sheet (`--bg`) has 16px top corners and 18px/16px padding plus safe-area at the bottom. Each tab is a section of the sheet, separated by a 1px `--line` rule with 24px above and 30px below, and it stops 76px from the top when scrolled to. Inside a section, blocks stack with an 18px gap. Opening anything (a transaction, a breakdown, search) replaces the sections with that screen and a Back control; going back returns to the scroll position you left. Below 360px the tabs size to their labels and the hero shrinks to 1.75rem.
 
-**Desktop (1100px and up):** the frame widens to 1360px with 24px padding and a 24px gap on the Desk Grey backdrop. On the left is a 448px column, sticky at 24px and scrolling on its own, with 20px corners, holding the band and the list. On the right is the detail pane: Sheet White, 20px corners, 28px/40px/56px padding, content capped at 720px. Whatever the pane is showing gets marked in the list by a Selection Wash at 12px radius, extended 12px either side. The pane's Back button appears only once you have drilled past its first screen. (The direction contract said 440px. The build ships 448px, and that is the recorded value.)
+**Desktop (1100px and up):** the frame widens to 1360px with 24px padding and a 24px gap on the Desk Grey backdrop. On the left is a 448px column, sticky at 24px and scrolling on its own, with 20px corners, holding the band, the pinned tabs and all four sections. On the right is the detail pane: Sheet White, 20px corners, 28px/40px/56px padding, content capped at 720px. The pane is never empty: with nothing opened it shows the spends breakdown. Whatever the pane is showing gets marked in the list by a Selection Wash at 12px radius, extended 12px either side. The pane's Back control appears only once you have drilled past its first screen. Tabs scroll the column and stay lit while a detail is open. `/` opens search and `Esc` goes back one screen. The asset dock floats over the column, 14px inside its bottom edge.
 
-**Rhythm:** rows use 14px (transactions), 18px (legend lines) or 22px (accounts, flows, positions) of vertical padding, separated by dashed hairlines. Every control is at least 44px tall. NeoPOP buttons are 52px, the transaction action bar's buttons 60px, tag chips 60px.
+**Rhythm:** transaction and recurring rows use 14px of vertical padding and account rows 16px, with no rule between them. Legend, flow and position lines use 12px and are separated by dashed hairlines. Pills are 44px tall. NeoPOP buttons use the library's own sizes: small (30–32px) for a secondary action beside a heading, medium for a section's action ("view all", Previous / Next), big for the transaction action bar (Skip / Confirm).
 
 **Charts:** the cash-flow chart is 300px tall. Three equal columns sit 12px apart over four 1px gridlines and a 1.5px ink baseline. The monthly trend scrolls horizontally, opens at the newest month, and resizes its columns (at least 62px) so that a whole number of them fills the width.
 
 ### Named Rules
 **The Sheet Over Band Rule.** Identity and navigation live on the band. Content lives on the sheet. A chart, the donut or a hero figure sits directly on the sheet, never inside a box of its own.
 
-**The Dashed Row Rule.** Rows within a list are split by 1px dashed `--line2`. Solid rules mark structure only: the filter bar, chart baselines, gridlines.
+**The Dashed Row Rule.** Lines that add up to a figure (legend, flow, key/value, position lines) are split by 1px dashed `--line2`. Rows you tap through to a screen (transactions, recurring, accounts) are separated by spacing only. Solid rules mark structure: the section dividers, chart baselines, gridlines.
 
 ## Elevation & Depth
 
@@ -371,7 +376,7 @@ Depth is extrusion. Surfaces are flat at rest, and anything raised stands on a s
 
 ## Shapes
 
-Rectangles you act on or read as one unit have sharp corners (0px). That covers NeoPOP buttons, tag chips and the tag box, notes, inputs, bills, key/value blocks, month cells, the trend callout and the toast. Choices and readouts are full pills (999px): sort, filter, period and direction pills, the period segment track, year and netting chips, the search pill, the AVG marker and the balance pill. Identity is a circle: bank discs, category icon discs (56px, 1px `--line` ring, with a 22px bank-hue badge at the lower right), and avatars in the top-spends grid. Beyond the tab underline's 2px ends, rounded rectangles appear only on the sheet's top corners (18px), the desktop column and pane (20px), and the desktop selection wash (12px).
+Rectangles you act on or read as one unit have sharp corners (0px). That covers NeoPOP buttons, the tag box, notes, inputs, bills, key/value blocks, month cells, the trend callout and the toast. Choices and readouts are full pills (999px): sort, filter, period, direction and category pills, the period segment track, year and netting chips, the search pill, the AVG marker and the balance pill. Identity is a circle: bank discs, category icon discs (56px, 1px `--line` ring, with a 22px bank-hue badge at the lower right), and avatars in the top-spends grid. Beyond the tab underline's 2px ends, rounded rectangles appear only on the sheet's top corners (18px), the desktop column and pane (20px), and the desktop selection wash (12px).
 
 Pointers are squares rotated 45° with two borders drawn. The gold note's tip (16px, positioned per note with `--tip`) and the trend callout's tail (9px) are both built this way. Legend swatches are 14px squares with a 25%-black hairline.
 
@@ -380,33 +385,39 @@ Pointers are squares rotated 45° with two borders drawn. The gold note's tip (1
 ## Components
 
 ### Buttons
-Tactile, heavy and few. The primary action on a screen is a NeoPOP slab.
-- **Shape:** sharp (0px), 52px tall, 28px side padding, a 12px icon gap, Figtree 600 1rem. It reserves 4px right and bottom margin for its edge.
-- **Primary:** ink face (`--np`) with white text (`--onnp`), on the NeoPOP edge described above.
-- **Ghost:** a sheet-coloured face with a 2px inset ink ring and ink edges. It is used for the secondary choice in a pair (Skip / Confirm, Previous / Next) and for "View all".
-- **Press / Focus:** the press sinks the face 4px and hides the edges, over 0.12s on `cubic-bezier(.2,.7,.3,1)`. Focus is the global 2px ink outline at a 2px offset. There is no hover state.
-- **Disabled:** a `--line2` face with `--ink3` text and no edges.
-- **Text actions:** "View all" and "See all transactions" links, the actions on notes, and "refresh" are underlined ink text (1.5px, 4–6px offset), at least 44px tall.
+Tactile, heavy and few: one black action per view. Buttons are CRED's NeoPOP `Button` component (`@cred/neopop-web`), not a re-drawing of it.
+- **Action:** `kind="elevated"`, the black face on its 3D edge (NeoPOP calls this variant "secondary" on a light page). Used for the thing a screen is for: "view all", Next, Confirm, "Tag N selected".
+- **Lesser of a pair:** the white face ("primary" in NeoPOP's naming) for Skip beside Confirm and Previous beside Next.
+- **Sizes:** small beside a heading, medium for a section's action, big and full-width in the transaction action bar.
+- **Text actions:** `kind="link"` for "refresh", "clear", "exact dates", "select all".
+- **Utility:** a 40px outlined square holding one icon, for the theme switch and transaction search. It is not an action button and carries no edge.
+- **Never a filter.** Anything that filters, sorts or switches a view is a pill (below), so the figure being filtered is read before the control that filters it.
 
 ### Chips and Pills
-- **Pills** (sort, filter, direction): 44px, full radius, a 1px `--line2` border on the sheet, 700 0.75rem tracked caps. On hover the border darkens to `--ink3`. When selected they gain a 1px inset ink ring and an ink border. Variants: account blue text, and gold (cream fill, gold rule, gold text) for the period on Cash Flow.
-- **Period segment:** a full-radius track with a 1px `--line2` border and 4px padding, holding 36px pills. The selected pill is filled ink. A custom-range pill sits beside the track, and month cells in the picker are sharp 44px cells. A month with no statements is shown struck through at half strength, never hidden.
-- **Tag chips:** sharp, 60px, a 1.5px `--line2` border, an icon, then 700 0.8125rem caps at 0.2em. The selected chip is filled ink.
-- **Account chips:** 52px pills, each holding a 36px bank disc and the account's name in caps. The current account gets a 2px ink border.
+- **Pills** (every choice, filter and switch): 44px, full radius, a 1px `--line2` border on the sheet, 700 0.75rem tracked caps (0.14em). On hover the border darkens to `--ink3`. The selected pill gains an ink border and a 1px inset ink ring; it keeps its white fill. Used for outgoing / incoming, the counting options, billed / my share, period presets, years, accounts, split shares, sort order and the trend scope.
+- **Filter pills:** the account and the period a screen is filtered by. The period pill carries a small chevron and opens the period panel below it.
+- **Category pills:** the same pill in the category picker. One picked out of about 25 is filled ink with white text, because an outline alone is lost in that crowd.
+- **Tag box:** the transaction's current category, sharp, 26px, a 1.5px ink border, caps.
+- **Month cells** in the period picker are sharp cells. A month with no statements is shown struck through at half strength, never hidden.
 
 ### Rows
-- **Transaction row:** a 56px icon disc with a bank-hue badge, then the name (Row) with metadata below, then the amount (Figure, green with + if incoming) above a date, then a 16px chevron. Hovering underlines the name. Rows sit under sticky day headers in caps.
-- **Legend row:** a 14px swatch, the name (500 1.0625rem) above its share (700, `--ink3`, two decimals), then the exact amount and a chevron. An aggregated "Other (N sources)" line is static and has no chevron.
-- **Flow row:** the flow's name at 1.25rem, then the exact amount and a chevron, above a green "6 months total" caption.
+- **Transaction row:** a 48px icon disc with a bank-hue badge, then the name (600 0.9375rem) with metadata below (0.8125rem `--ink3`), then the amount (700, green with + if incoming) above a date, then a 16px chevron. 14px vertical padding, 16px gaps, no rule between rows. Hovering underlines the name. A row from a bank SMS carries a gold "live" tag until its statement arrives.
+- **Recurring row:** the same row; its second line reads "13 months · next ~2 sep '26", so the next due date needs no tap.
+- **Account row:** a bank disc, the name with a chevron, a caps count of transactions, then the balance above the date it is as of.
+- **Legend row:** a 14px swatch, the name above its share (two decimals), then the exact amount and a chevron, dashed above. An aggregated "Other (N sources)" line is static and has no chevron.
+- **Flow row:** the flow's name, then the exact amount and a chevron, above a green "6 months total" caption.
+- **Current row (desktop):** the row whose detail the pane shows wears the Selection Wash.
 
 ### Inputs / Fields
-- **Style:** sharp, 1.5px `--line2` border, sheet fill, ink text, `--ink3` placeholder. The search field is 56px tall, the tag search 60px with a 26px icon, the date and amount fields 44px with tabular figures.
+- **Style:** search and the category search are NeoPOP's `SearchBar`. The note field is a sharp textarea, at least 60px tall, with a 1px `--line2` border, sheet fill, ink text and an `--ink3` placeholder. Date and amount fields are sharp, 40px, with tabular figures.
 - **Focus:** the border turns ink. Fields replace the outline with that border change. Every other control keeps the 2px ink focus outline.
 
 ### Navigation
-- **Tabs:** four equal columns on the band, each a 30px outline icon (1.35 stroke) over an 11px caps label. Inactive tabs show the icon at 50% opacity and the label in `--ink2`, rising to 80% on hover. The active tab shows the icon at full strength, an ink label, and a 24×3px ink underline with 2px corners.
-- **Band controls:** the theme button is a 44px square with a 1px `--line2` outline. The privacy lock is a 44px ink square that turns gold when on. On Accounts the balance pill gives way to the band total in Gloock, since the sheet's hero would only repeat it.
-- **Back:** a 44×24px long-arrow icon followed by the destination in caps. The arrow nudges 3px left on hover.
+- **Tabs:** four equal columns that pin under the band, each a 24px outline icon over a 0.625rem caps label. They are anchors into the one page, not separate screens: a tap scrolls to the section, and the tab of the section under the bar is the lit one. Inactive tabs show the icon at 50% opacity and the label in `--ink2`. The active tab shows the icon at full strength, an ink label, and a 22×3px ink underline.
+- **Band controls:** the theme button is a 40px square with a 1px `--line2` outline. The privacy lock is a 40px ink square that turns gold when on and blurs every figure.
+- **Asset dock:** an ink bar floating at the bottom while Accounts is in view, when a deposit, pension or loan is tracked. It switches the hero and the Accounts section between all, bank, FD, NPS and loans, and can carry one alert line above its items.
+- **Back:** a long-arrow icon followed by the destination in caps, at least 44px tall.
+- **Freshness line:** under the Accounts heading, "data to <date>" in `--ink2` with a text "refresh". A refresh that failed, or a statement refused because its sender was not verified, appears below it as a gold note, never in red: red is for money that left.
 
 ### Cards and Notes
 - **Notes:** sharp, 1.5px `--line2` border, Wash fill, a 26px icon, 1rem text. Compact figures inside are bolded. The gold variant (cream, gold rule, a pointer tip) is reserved for detected suggestions such as the salary cycle.
@@ -431,11 +442,11 @@ An ink slab with no radius, centred 28px from the bottom, at most 420px wide, 0.
 ## Do's and Don'ts
 
 ### Do:
-- **Do** put a screen's one answer in a Gloock hero (2.75rem) under a tracked caps label, and make it tappable through to its rows.
+- **Do** put a screen's one answer in a Gloock hero (2.25rem on the band, 2rem on a screen) under a tracked caps label, and make it tappable through to its rows.
 - **Do** make every breakdown visibly sum to its headline. Use exact figures with recessive paise for anything that reconciles, and compact K/L/Cr only on chart labels, averages and notes.
-- **Do** give primary actions the NeoPOP press: an ink face, a 4px solid edge, and a sink of exactly that depth.
+- **Do** give a view one black NeoPOP action, and make every filter, sort and switch an outline pill.
 - **Do** draw a flow only in its hue triplet (Face, Line, Side), and print the banknote weave on any extruded flow bar.
-- **Do** separate list rows with 1px dashed `--line2`, and keep every control at least 44px tall.
+- **Do** separate lines that add up to a figure with 1px dashed `--line2`, and rows you tap through with spacing alone.
 - **Do** check each new text colour against the darkest surface it sits on in both themes, and darken it until it clears 4.5:1.
 - **Do** inline fonts (both `latin` and `latin-ext`, for ₹), icons and patterns. The page fetches nothing.
 - **Do** draw new icons in the app's own outline family: 24px grid, 1.6 stroke, round caps and joins, inline SVG.
