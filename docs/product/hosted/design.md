@@ -167,10 +167,18 @@ to `config.json`). The id is public by nature and there is no client secret anyw
 4. The policy in `vercel.json` now allows one other host, for requests only: `https://gmail.googleapis.com`.
 
 Checked by `e2e.mjs gmail`, which answers Google's sign-in page and Gmail's API from a made-up mailbox.
-Not tested: a real Google sign-in and a real mailbox. Known limits: reconnecting fetches every email
-again (answered "already imported"); a refused sender's PDF is downloaded before it is refused, as on
-the desktop, and never opened; the Google app is unverified, so visitors see Google's warning and at
-most 100 accounts can connect until verification (milestone 3).
+Live since 6 Dec 2026: the OAuth client "StatementLens web" (type Web application, in Google Cloud
+project `expensifyai-504619`) allows the origin `https://statementlens-six.vercel.app` and the return
+address `https://statementlens-six.vercel.app/`, and its id is the Vercel production variable
+`SL_GOOGLE_CLIENT_ID`. `google-accepts.mjs` clicks "connect Gmail" on the live site in a signed-out
+browser and reads Google's own page: it answered "Sign in to continue to statementlens-six.vercel.app",
+which Google shows only after accepting the client id and the return address.
+
+Not tested: completing a real Google sign-in, and a real mailbox. Known limits: reconnecting fetches
+every email again (answered "already imported"); a refused sender's PDF is downloaded before it is
+refused, as on the desktop, and never opened; the Google app is unverified, so visitors see Google's
+warning, and Google caps how many accounts can connect until verification (milestone 3). A changed site
+address needs the new origin and return address added to the client.
 
 ### Not built
 
