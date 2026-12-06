@@ -160,7 +160,8 @@ function Details({ count, noun, onBack, onRead }) {
     if (v.name.trim()) hints.name = v.name.trim();
     if (v.dob) { const [y, m, d] = v.dob.split('-'); hints.dob = `${d}${m}${y}`; }       // banks write it day first
     if (digits(v.mobile)) hints.mobile = digits(v.mobile);
-    if (digits(v.card)) hints.card_last4 = digits(v.card).slice(-4);
+    const cards = v.card.match(/\d{4}/g) || [];                          // one group of four per credit card
+    if (cards.length) { hints.card_last4 = cards[0]; hints.cards = cards; }
     if (v.pw) hints.custom = [v.pw];
     onRead(hints, v.name.trim());
   };
@@ -181,11 +182,11 @@ function Details({ count, noun, onBack, onRead }) {
         </div>
         <div className="obgrid">
           <div className="obf"><label htmlFor="ob-card">credit card last 4</label>
-            <input id="ob-card" inputMode="numeric" maxLength={4} autoComplete="off" value={v.card} onChange={set('card')} />
-            <small>only for credit card statements: some issuers put it in the password</small></div>
+            <input id="ob-card" inputMode="numeric" autoComplete="off" value={v.card} onChange={set('card')} />
+            <small>credit card statements only. Several cards: each one's last four, with a space between</small></div>
           <div className="obf"><label htmlFor="ob-pw">exact password</label>
             <input id="ob-pw" type="password" autoComplete="off" value={v.pw} onChange={set('pw')} />
-            <small>if you already know one; it is tried first</small></div>
+            <small>if a bank uses something else, such as a customer ID or your PAN</small></div>
         </div>
         <div><Act type="submit" data-ob="read">read {plural(count, noun)}</Act></div>
       </form>

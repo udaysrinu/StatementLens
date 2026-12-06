@@ -36,12 +36,21 @@ def _is_wrong_password(e: BaseException) -> bool:
     return False
 
 
+def _guesses(hints: Dict[str, Any]) -> list:
+    """Every password to try, best first. `cards` holds the last four digits of EACH credit card the
+    visitor has: an issuer builds its password from its own card, and inboxkit takes one card at a time."""
+    out = [""]
+    for card in hints.get("cards") or [hints.get("card_last4")]:
+        out += [pw for pw in candidates({**hints, "card_last4": card}) if pw not in out]
+    return out
+
+
 class PurePdfReader:
     """Stands in for both PdfDecryptor and PdfTextExtractor (the Decryptor / TextExtractor ports)."""
 
     def decrypt(self, data: bytes, hints: Dict[str, Any]) -> bytes:
         # the empty password first: it opens an unlocked file, and a locked one with no user password
-        for pw in [""] + candidates(hints):
+        for pw in _guesses(hints):
             try:
                 with _open(data, pw) as pdf:
                     len(pdf.pages)

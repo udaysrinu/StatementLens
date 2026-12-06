@@ -153,3 +153,15 @@ def test_mail_is_read_through_the_browser_service_and_a_lookalike_sender_is_refu
         assert host.app.stats()["transactions"] == 6              # none of the lookalike's rows
         # control: that PDF IS readable, so only the sender check kept it out
         assert host.ingest_file("fake.pdf", plain_pdf(other), HINTS)["status"] == "read"
+
+
+def test_each_credit_cards_last_four_is_tried():
+    # an issuer locks its statement with ITS card's digits: here the second card's, plus the birth day and month
+    data = locked_pdf(STATEMENT, "56780101")
+    r = PurePdfReader()
+    assert "LANDLORD" in r.extract(r.decrypt(data, {**HINTS, "card_last4": "1234", "cards": ["1234", "5678"]}))
+    try:
+        r.decrypt(data, {**HINTS, "card_last4": "1234", "cards": ["1234"]})
+    except PdfDecryptError:
+        return
+    raise AssertionError("the first card's digits alone must not open it")
