@@ -128,3 +128,28 @@ def test_wipe_leaves_nothing_behind():
         except ValueError:
             return
         raise AssertionError("an empty store must not produce a dashboard")
+
+
+def test_mail_is_read_through_the_browser_service_and_a_lookalike_sender_is_refused():
+    from statementlens.adapters.sources.browser_gmail import BrowserGmail
+    from tests.gmail_fixture import mailbox
+    other = [STATEMENT[0], STATEMENT[1], STATEMENT[2], "09-06-26 UPI/DR/99/FORGED/HDFC/f@upi/x - 0 999.00 1.00"]
+    box, asked = mailbox(locked_pdf(STATEMENT, PW), plain_pdf(STATEMENT), plain_pdf(other)), []
+
+    def get(path, params):
+        asked.append((path, params))
+        return box[path]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        host = Host(str(Path(tmp) / "s.db"))
+        found = host.mail_list(BrowserGmail(get=get))
+        assert found == {"ids": ["m-july", "m-fake", "m-june"], "truncated": False}
+        assert "has:attachment" in asked[0][1]["q"]              # the desktop app's own statement query
+        got = {mid: host.mail_read(mid, HINTS) for mid in found["ids"]}
+        assert got["m-july"][0]["status"] == "read" and got["m-july"][0]["rows"] == 6      # newest first
+        assert got["m-june"][0]["status"] == "duplicate"          # the same statement, locked: counted once
+        fake = got["m-fake"][0]
+        assert fake["status"] == "skipped" and "sbi-statements.co" in fake["reason"] and "not read" in fake["reason"]
+        assert host.app.stats()["transactions"] == 6              # none of the lookalike's rows
+        # control: that PDF IS readable, so only the sender check kept it out
+        assert host.ingest_file("fake.pdf", plain_pdf(other), HINTS)["status"] == "read"

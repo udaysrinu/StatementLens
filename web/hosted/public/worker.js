@@ -1,7 +1,7 @@
 /* StatementLens in the browser: Python (Pyodide) and the statementlens package, in a Web Worker so the
    page stays responsive while statements are read. The page sends { id, method, args } and gets
-   { id, result } or { id, error } back. Nothing here talks to any host but this site: the runtime and
-   the Python sources are fetched from it once, and the visitor's files arrive as bytes. */
+   { id, result } or { id, error } back. The runtime and the Python sources are fetched from this site once and the visitor's files arrive as
+   bytes. The only other host ever contacted is Gmail's API, and only after the visitor connects Gmail. */
 importScripts('/pyodide/pyodide.js');
 
 const DB = '/data/store.db';
@@ -39,6 +39,13 @@ def _state():
 def _ingest(name, data, hints):
     return json.dumps(host.ingest_file(name, data.to_bytes(), hints.to_py()))
 
+def _mail_list(token):
+    from statementlens.adapters.sources.browser_gmail import BrowserGmail
+    return json.dumps(host.mail_list(BrowserGmail(token)))
+
+def _mail_read(message_id, hints):
+    return json.dumps(host.mail_read(message_id, hints.to_py()))
+
 def _api(route, body, account):
     return json.dumps(host.api(route, body.to_py() if body is not None else {}, account))
 `);
@@ -51,6 +58,13 @@ const methods = {
   async setName({ name }) { py.globals.get('host').set_name(name); await sync(false); return true; },
   async ingest({ name, bytes, hints }) {
     const r = JSON.parse(call('_ingest', name, new Uint8Array(bytes), hints || {}));
+    await sync(false);
+    return r;
+  },
+  // Gmail: the visitor's read-only token goes from the page to Python and on to Google. It is not stored.
+  async mailList({ token }) { return JSON.parse(call('_mail_list', token)); },
+  async mailRead({ id, hints }) {
+    const r = JSON.parse(call('_mail_read', id, hints || {}));
     await sync(false);
     return r;
   },

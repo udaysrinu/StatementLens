@@ -151,9 +151,30 @@ The e2e checks drive a real headless Chrome under the headers from `vercel.json`
 (`web/hosted/checks/fixtures.py`), and compare the page with what the desktop pipeline reads from the
 same files.
 
+### Connect Gmail (milestone 2, built 6 Dec 2026)
+
+Shown only when the build has `SL_GOOGLE_CLIENT_ID` (a Vercel environment variable; the build writes it
+to `config.json`). The id is public by nature and there is no client secret anywhere.
+
+1. "connect Gmail" sends the visitor to Google's own sign-in page asking for `gmail.readonly`. No
+   Google script is loaded in this page.
+2. Google sends them back with a token in the address's fragment. The page takes it into memory, cleans
+   the address, and ignores a token whose `state` this tab did not issue. The token is never stored; it
+   lasts about an hour.
+3. The worker lists the statement emails with the desktop app's query (`DEFAULT_QUERY`) and reads them
+   one email at a time through `GmailStatementSource`, so the sender check is the desktop one.
+   `adapters/sources/browser_gmail.py` is Gmail's read API over the browser's XMLHttpRequest.
+4. The policy in `vercel.json` now allows one other host, for requests only: `https://gmail.googleapis.com`.
+
+Checked by `e2e.mjs gmail`, which answers Google's sign-in page and Gmail's API from a made-up mailbox.
+Not tested: a real Google sign-in and a real mailbox. Known limits: reconnecting fetches every email
+again (answered "already imported"); a refused sender's PDF is downloaded before it is refused, as on
+the desktop, and never opened; the Google app is unverified, so visitors see Google's warning and at
+most 100 accounts can connect until verification (milestone 3).
+
 ### Not built
 
-- Gmail sign-in (milestone 2) and everything Google verification needs (milestone 3).
+- Everything Google verification needs (milestone 3): privacy policy, home page, demo video.
 - SMS, the in-app refresh and the net-worth positions view: the page has no mailbox and no Mac.
 - Scanned or image-only PDFs: they are listed as not read, with the reason.
 - Moving data between browsers or devices. Clearing site data deletes the store; there is no export.

@@ -31,6 +31,28 @@ class _OneFile:
         return [self._raw]
 
 
+class _OneMessage:
+    """Gmail's read API with its search answered by one known message id; everything else passes through."""
+
+    def __init__(self, service, message_id: str):
+        self._service, self._id = service, message_id
+
+    def users(self):
+        return self
+
+    def messages(self):
+        return self
+
+    def list(self, **_):
+        return type("Listed", (), {"execute": lambda _self, **_k: {"messages": [{"id": self._id}]}})()
+
+    def get(self, **kw):
+        return self._service.users().messages().get(**kw)
+
+    def attachments(self):
+        return self._service.users().messages().attachments()
+
+
 def _prefs_path(db_path: str) -> Path:
     db = Path(db_path)
     return db.with_name(f"{db.stem}.prefs.json")
@@ -67,7 +89,10 @@ class Host:
 
         status: read | position | duplicate | skipped | failed
         """
-        self.app._source = _OneFile(name, bytes(data))
+        return self._ingest(name, _OneFile(name, bytes(data)), hints)
+
+    def _ingest(self, name: str, source, hints: Dict[str, Any]) -> Dict[str, Any]:
+        self.app._source = source
         try:
             r = self.app.ingest(account="Account", hints=hints or {}, limit=1)
         except Exception as e:                                  # one bad file must not end the batch
@@ -87,6 +112,33 @@ class Host:
         if r.duplicate:
             return {"name": name, "status": "duplicate", "rows": 0, "reason": "already imported"}
         return {"name": name, "status": "skipped", "rows": 0, "reason": "no transactions found in it"}
+
+    # ---- reading mail ------------------------------------------------------------------------
+    def mail_list(self, service, limit: int = 1000) -> Dict[str, Any]:
+        """The ids of the emails that look like statements, newest first. `service` is Gmail's read
+        API (BrowserGmail in the page). Nothing is downloaded yet, so the page can count before it reads."""
+        from .adapters.sources.gmail_source import DEFAULT_QUERY
+        # ponytail: an email imported on an earlier visit is fetched again and answered "already
+        # imported"; leave the store's known message ids out of `ids` when reconnecting gets slow
+        self._gmail, ids, token = service, [], None
+        while True:
+            page = service.users().messages().list(userId="me", q=DEFAULT_QUERY, maxResults=min(500, limit - len(ids)),
+                                                   pageToken=token).execute()
+            ids += [m["id"] for m in page.get("messages", [])]
+            token = page.get("nextPageToken")
+            if not token or len(ids) >= limit:
+                return {"ids": ids, "truncated": bool(token)}
+
+    def mail_read(self, message_id: str, hints: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Read one email's PDFs: one answer per attachment. It is the desktop source's own fetch (MIME
+        walk, sender check) pointed at a single message, so the page has something to show per email."""
+        from .adapters.sources.gmail_source import GmailStatementSource
+        src = GmailStatementSource(service=_OneMessage(self._gmail, message_id))
+        docs = src.fetch()
+        out = [{"name": r["source"], "status": "skipped", "rows": 0, "reason": r["message"]} for r in src.refused]
+        for doc in docs:
+            out.append(self._ingest(doc.filename, type("One", (), {"fetch": lambda self, limit=100, d=doc: [d]})(), hints))
+        return out or [{"name": "an email", "status": "skipped", "rows": 0, "reason": "no PDF attached"}]
 
     # ---- the dashboard -----------------------------------------------------------------------
     def accounts(self) -> List[Dict[str, Any]]:

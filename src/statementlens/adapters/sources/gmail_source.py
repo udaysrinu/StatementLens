@@ -113,15 +113,24 @@ class GmailStatementSource(GmailDocuments):
         self.refused = []
         kept = []
         for d in super().fetch(limit=limit, skip_ids=skip_ids):
-            org = trusted_org(d.sender)
-            why = ("not on the trusted list" if org is None
-                   else d.authenticated(org, allow_spf_only=TRUSTED_SENDERS[org]))
-            if why is None:
+            refusal = self.gate(d)
+            if refusal is None:
                 kept.append(d)
-                continue
-            dom = _domain(d.sender) or "an unknown sender"
-            hint = ("not on the trusted list; if it is genuine, add the domain" if org is None
-                    else f"it failed the check that it really came from {org}")
-            self.refused.append({"source": d.filename, "problem": "untrusted_sender", "detail": why,
-                                 "message": f"{d.filename}: not read, sent from {dom}: {hint}."})
+            else:
+                self.refused.append(refusal)
         return kept
+
+    @staticmethod
+    def gate(d) -> Optional[dict]:
+        """None if this document's sender is proven, else the refusal to show. Needs only the mail's
+        headers and labels, so a caller that has them can ask before downloading the attachment."""
+        org = trusted_org(d.sender)
+        why = ("not on the trusted list" if org is None
+               else d.authenticated(org, allow_spf_only=TRUSTED_SENDERS[org]))
+        if why is None:
+            return None
+        dom = _domain(d.sender) or "an unknown sender"
+        hint = ("not on the trusted list; if it is genuine, add the domain" if org is None
+                else f"it failed the check that it really came from {org}")
+        return {"source": d.filename, "problem": "untrusted_sender", "detail": why,
+                "message": f"{d.filename}: not read, sent from {dom}: {hint}."}

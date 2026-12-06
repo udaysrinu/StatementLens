@@ -166,6 +166,10 @@ async function build() {
   }
   fs.writeFileSync(path.join(OUT, 'fonts.css'), rules.join('\n') + '\n');
 
+  // 5. what the page may be told at build time. The OAuth client id is public by nature (it is in the
+  //    address of Google's sign-in page); without one the page offers dropped files only.
+  fs.writeFileSync(path.join(OUT, 'config.json'), JSON.stringify({ googleClientId: process.env.SL_GOOGLE_CLIENT_ID || '' }));
+
   const bytes = (d) => fs.readdirSync(d, { withFileTypes: true }).reduce((s, e) =>
     s + (e.isDirectory() ? bytes(path.join(d, e.name)) : fs.statSync(path.join(d, e.name)).size), 0);
   log(`built ${path.relative(REPO, OUT)}: ${(bytes(OUT) / 1e6).toFixed(1)} MB, ${need.size} Pyodide packages, ` +

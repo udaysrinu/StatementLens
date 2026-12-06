@@ -18,7 +18,9 @@ const server = await serve(path.resolve(HERE, '..', '..', 'hosted-dist'));
 
 async function session(width, theme, steps) {
   const browser = await chrome();
-  const page = await browser.tab();
+  // the page as it ships with Gmail configured: the client id is the only thing answered by this script
+  const page = await browser.tab(undefined, { intercept: { patterns: ['*/config.json'],
+    handler: () => ({ headers: { 'content-type': 'application/json' }, body: JSON.stringify({ googleClientId: 'shots' }) }) } });
   const height = width < 600 ? 844 : 900;
   await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: width < 600 });
   await page.goto(`${server.url}/?theme=${theme}`);

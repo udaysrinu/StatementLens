@@ -15,6 +15,7 @@ sys.path[:0] = [str(REPO / "src"), str(REPO)]
 
 from inboxkit.passwords import candidates  # noqa: E402
 from statementlens.app import App  # noqa: E402
+from tests.gmail_fixture import mailbox  # noqa: E402
 from tests.pdf_fixture import HINTS, STATEMENT, locked_pdf, plain_pdf  # noqa: E402
 
 JULY = [
@@ -59,5 +60,7 @@ if __name__ == "__main__":
     print(json.dumps({
         "files": {k: str(out / v[0]) for k, v in made.items()},
         "details": {"name": NAME, "dob": "1990-01-01", "mobile": HINTS["mobile"]},
+        # two genuine statement emails and one lookalike, in the Gmail API's own JSON
+        "gmail": mailbox(made["june"][1], made["july"][1], plain_pdf(JULY[:3] + ["09-07-26 UPI/DR/99/FORGED/HDFC/f@upi/x - 0 999.00 1.00"])),
         "expected": {"june+july": desktop([made["june"], made["july"]]), "june": desktop([made["june"]])},
     }))

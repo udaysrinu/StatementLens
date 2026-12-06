@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // End-to-end checks of the built hosted site in a real Chrome.
 //
-//   node web/hosted/checks/e2e.mjs <import|persist|correct|network|failures|wipe>
+//   node web/hosted/checks/e2e.mjs <import|persist|correct|network|failures|wipe|gmail>
 //
 // Each mode starts from an empty browser profile, serves web/hosted-dist, and prints
 // "e2e <mode> passed" only after every assertion in it holds. What the page shows is compared with
@@ -175,6 +175,59 @@ const modes = {
     const later = await browser.tab(site);
     await later.phase('welcome');
     check(await later.run(`!document.getElementById('data')`), 'a later visit has nothing to show');
+  },
+
+  // Gmail: connect, come back from Google, read the mailbox. Google's sign-in page and Gmail's API are
+  // answered by this test (a made-up mailbox), so the page's own code runs unchanged under its real policy.
+  async gmail({ site, browser, fx }) {
+    const asked = [];
+    let consent = null;
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' };
+    const json = (body, extra = {}) => ({ headers: { 'content-type': 'application/json', ...extra }, body: JSON.stringify(body) });
+    const handler = ({ url, method, headers }) => {
+      const u = new URL(url);
+      if (u.pathname === '/config.json') return json({ googleClientId: 'test-client.apps.googleusercontent.com' });
+      if (u.hostname === 'accounts.google.com') {
+        consent = u.searchParams;
+        return { status: 302, headers: { location: `${site}/#access_token=test-token&token_type=Bearer&expires_in=3599&state=${u.searchParams.get('state')}` } };
+      }
+      if (u.hostname !== 'gmail.googleapis.com') return null;
+      if (method === 'OPTIONS') return { status: 204, headers: cors };
+      const key = u.pathname.replace('/gmail/v1/users/me', '');
+      asked.push({ key, auth: headers.Authorization || headers.authorization || '', q: u.searchParams.get('q') || '' });
+      return fx.gmail[key] ? json(fx.gmail[key], cors) : { status: 404, headers: cors, body: '{}' };
+    };
+    const intercept = { patterns: ['*/config.json', 'https://accounts.google.com/*', 'https://gmail.googleapis.com/*'], handler };
+    const page = await browser.tab(site, { intercept });
+    await page.phase('welcome');
+    await page.click('[data-ob=gmail]');
+    await page.phase('details');                               // to Google, back, mailbox listed
+    check(consent && consent.get('client_id') === 'test-client.apps.googleusercontent.com', 'Google is asked with the configured client id');
+    check(consent.get('scope') === 'https://www.googleapis.com/auth/gmail.readonly', `only read-only Gmail is requested (${consent.get('scope')})`);
+    check(consent.get('response_type') === 'token' && consent.get('redirect_uri') === site + '/', 'the answer comes back to this page');
+    check(await page.run(`location.hash === '' && !location.href.includes('test-token')`), 'the token is gone from the address');
+    check(/3 emails/.test(await page.run(`document.querySelector('.ob').innerText`)), 'the page says how many emails it found');
+    await page.fill('#ob-name', fx.details.name); await page.fill('#ob-dob', fx.details.dob); await page.fill('#ob-mobile', fx.details.mobile);
+    await page.click('.obform button');
+    await page.waitFor(`!!document.querySelector('[data-ob=open]')`, 'reading the mailbox to finish');
+    const rows = await page.run(`[...document.querySelectorAll('.obrow')].map((r) => [r.querySelector('.n').textContent, r.dataset.status, r.querySelector('.s').textContent])`);
+    const fake = rows.find((r) => r[0] === 'fake.pdf');
+    check(fake && fake[1] === 'skipped' && /sbi-statements\.co/.test(fake[2]), `the lookalike sender is refused and named (${fake && fake[2]})`);
+    check(rows.filter((r) => r[1] === 'read').length === 2, `both genuine statements were read (${JSON.stringify(rows.map((r) => r.slice(0, 2)))})`);
+    check(asked.some((a) => a.key === '/messages/m-june/attachments/a1'), 'the log sees attachment downloads');
+    check(asked.length >= 6 && asked.every((a) => a.auth === 'Bearer test-token'), 'every Gmail call carries the visitor\'s token');
+    check(/has:attachment/.test(asked.find((a) => a.key === '/messages').q), 'the mailbox is searched with the statement query');
+    await page.click('[data-ob=open]');
+    await page.phase('dashboard');
+    check(same(await page.run(rowsOf), fx.expected['june+july'].rows), 'the dashboard equals the desktop pipeline on the same two statements');
+    check(!(await page.run(rowsOf)).some((r) => /FORGED/.test(r[3])), 'none of the lookalike\'s rows are in the dashboard');
+    check(await page.run(`!JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]).includes('test-token')`), 'the token is not kept in the browser\'s storage');
+    // a link someone else crafted carries a token but no state this tab issued: it must not be used
+    const before = asked.length;
+    const forged = await browser.tab(`${site}/#access_token=forged-token&state=guessed`, { intercept });
+    await forged.phase('dashboard');
+    check(asked.length === before && await forged.run(`location.hash === ''`), 'a token from a crafted link is dropped, and Gmail is not called with it');
+    check(page.errors.length === 0 && forged.errors.length === 0, `no script errors (${page.errors[0] || forged.errors[0] || ''})`);
   },
 };
 

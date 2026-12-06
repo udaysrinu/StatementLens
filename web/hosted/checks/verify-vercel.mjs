@@ -30,8 +30,10 @@ if (v.framework !== null) fail('framework must be null: this is a plain static b
 const csp = (v.headers || []).flatMap((h) => h.headers).find((h) => h.key === 'Content-Security-Policy');
 if (!csp) fail('no Content-Security-Policy header');
 if (!/wasm-unsafe-eval/.test(csp.value)) fail('the policy would block WebAssembly, which Python in the browser needs');
-if (/https?:|\*/.test(csp.value)) fail(`the policy allows another host: ${csp.value}`);
-if (!/connect-src 'self'/.test(csp.value)) fail("connect-src is not limited to 'self'");
+// one other host, for one purpose: the page may call Gmail's API (after the visitor connects Gmail).
+// It may not load script, style, fonts or images from anywhere else.
+if (!/connect-src 'self' https:\/\/gmail\.googleapis\.com;/.test(csp.value)) fail("connect-src is not exactly 'self' and Gmail's API");
+if (/https?:|\*/.test(csp.value.replace("connect-src 'self' https://gmail.googleapis.com;", ''))) fail(`the policy allows another host: ${csp.value}`);
 const scriptSrc = /script-src ([^;]+)/.exec(csp.value);
 if (!scriptSrc || /unsafe-inline|unsafe-eval'/.test(scriptSrc[1].replace("'wasm-unsafe-eval'", ''))) fail(`script-src allows inline or eval'd script: ${scriptSrc && scriptSrc[1]}`);
 // that policy refuses inline scripts, so the built page must not have any

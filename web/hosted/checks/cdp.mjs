@@ -38,7 +38,10 @@ export async function chrome() {
   if (!port) { proc.kill(); throw new Error('Chrome did not start (set CHROME_BIN to its path)'); }
   const base = `http://127.0.0.1:${port}`;
 
-  async function tab(url) {
+  /** `intercept: { patterns, handler }` answers matching requests (the page's and its workers') from the
+   *  test instead of the network: handler({ url, method, headers }) returns { status, headers, body } or
+   *  nothing to let the request through. */
+  async function tab(url, { intercept } = {}) {
     const target = await (await fetch(`${base}/json/new?about:blank`, { method: 'PUT' })).json();
     const ws = new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((ok, fail) => { ws.onopen = ok; ws.onerror = () => fail(new Error('could not attach to the tab')); });
@@ -49,6 +52,15 @@ export async function chrome() {
       pending.set(id, { ok, fail, method });
       ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
     });
+    const fetchOn = (sessionId) => (intercept
+      ? send('Fetch.enable', { patterns: intercept.patterns.map((urlPattern) => ({ urlPattern })) }, sessionId).catch(() => {}) : null);
+    const answer = async (p, sessionId) => {
+      const r = await intercept.handler({ url: p.request.url, method: p.request.method, headers: p.request.headers });
+      if (!r) return send('Fetch.continueRequest', { requestId: p.requestId }, sessionId);
+      return send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: r.status || 200,
+        responseHeaders: Object.entries(r.headers || {}).map(([name, value]) => ({ name, value })),
+        body: Buffer.from(r.body || '').toString('base64') }, sessionId);
+    };
     ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
       if (m.id) {
@@ -57,12 +69,15 @@ export async function chrome() {
       } else if (m.method === 'Network.requestWillBeSent') requests.push(m.params.request.url);
       else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
       // a worker started by the page: watch its network too, or its requests would go unseen
+      else if (m.method === 'Fetch.requestPaused') answer(m.params, m.sessionId).catch((e) => errors.push(`intercept: ${e.message}`));
       else if (m.method === 'Target.attachedToTarget') {
+        fetchOn(m.params.sessionId);
         send('Network.enable', {}, m.params.sessionId).catch(() => {});
         send('Runtime.runIfWaitingForDebugger', {}, m.params.sessionId).catch(() => {});
       }
     };
     await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
+    await fetchOn();
     await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
 
     /** Evaluate an expression in the page; promises are awaited; the value comes back by JSON. */
