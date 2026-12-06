@@ -168,11 +168,12 @@ to `config.json`). The id is public by nature and there is no client secret anyw
 
 Checked by `e2e.mjs gmail`, which answers Google's sign-in page and Gmail's API from a made-up mailbox.
 Live since 6 Dec 2026: the OAuth client "StatementLens web" (type Web application, in Google Cloud
-project `expensifyai-504619`) allows the origin `https://statementlens-six.vercel.app` and the return
-address `https://statementlens-six.vercel.app/`, and its id is the Vercel production variable
-`SL_GOOGLE_CLIENT_ID`. `google-accepts.mjs` clicks "connect Gmail" on the live site in a signed-out
-browser and reads Google's own page: it answered "Sign in to continue to statementlens-six.vercel.app",
-which Google shows only after accepting the client id and the return address.
+project `expensifyai-504619`) allows two origins, `https://statementlens-app.vercel.app` and
+`https://statementlens-six.vercel.app`, each with its return address (the same, ending in `/`), and its
+id is the Vercel production variable `SL_GOOGLE_CLIENT_ID`. `google-accepts.mjs` clicks "connect Gmail"
+on the live site in a signed-out browser and reads Google's own page: for both addresses it answered
+"Sign in to continue to <the address>" (7 Dec 2026), which Google shows only after accepting the client
+id and the return address. The browser's store is per address, so data imported at one is not at the other.
 
 Not tested: completing a real Google sign-in, and a real mailbox. Known limits: reconnecting fetches
 every email again (answered "already imported"); a refused sender's PDF is downloaded before it is

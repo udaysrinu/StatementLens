@@ -50,8 +50,9 @@ async function session(width, theme, steps) {
   const holdAt = (n) => { hold.at = opened + n; hold.wait = new Promise((r) => { release = r; }); };
   let listed = () => {};
   const holdList = () => { hold.list = new Promise((r) => { listed = r; }); };
-  await steps({ page, snap, fill, holdAt, holdList, release: () => release(), listed: () => listed() });
-  await browser.close();
+  // always close the browser: one left running after a failed step keeps answering AppleScript as "Google Chrome"
+  try { await steps({ page, snap, fill, holdAt, holdList, release: () => release(), listed: () => listed() }); }
+  finally { await browser.close(); }
 }
 
 for (const [width, theme] of [[390, 'light'], [390, 'dark'], [1440, 'light'], [1440, 'dark']]) {
