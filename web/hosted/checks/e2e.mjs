@@ -185,9 +185,11 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sl-fx-'));
 let server, browser, failed = null;
 try {
   const fx = JSON.parse(execFileSync('python3', [path.join(HERE, 'fixtures.py'), tmp], { encoding: 'utf8' }));
-  server = await serve(DIST, SITE_HEADERS);
+  // SL_SITE=https://… runs the same checks against a deployed copy instead of the local build
+  const live = (process.env.SL_SITE || '').replace(/\/$/, '');
+  if (!live) server = await serve(DIST, SITE_HEADERS);
   browser = await chrome();
-  await modes[mode]({ site: server.url, browser, fx });
+  await modes[mode]({ site: live || server.url, browser, fx });
 } catch (e) { failed = e; }
 if (browser) await browser.close();
 if (server) await server.close();

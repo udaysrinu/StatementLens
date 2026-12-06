@@ -33,3 +33,4 @@ docs/screenshots/demo.db*
 dist/
 build/
 *.spec
+.vercel

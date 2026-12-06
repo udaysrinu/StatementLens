@@ -1,6 +1,6 @@
 # StatementLens on the web: design
 
-Status: milestone 1 is built and checked locally (6 Dec 2026); it is not deployed. Milestones 2 and 3 are still a proposal. See "Milestone 1 as built" at the end.
+Status: milestone 1 is built and live at https://statementlens-six.vercel.app (Vercel project `statementlens`, deployed 6 Dec 2026 with `vercel deploy --prod`; the six e2e checks pass against it with `SL_SITE=<address>`). Milestones 2 and 3 are still a proposal. See "Milestone 1 as built" at the end.
 
 ## Goal
 
@@ -161,8 +161,7 @@ same files.
 ### Not tested
 
 Real bank statements in the browser (only made-up ones), a phone, a slow connection's first load
-(the whole site is 33.6 MB, about 17 MB gzipped, and most of it loads before the first file can be read), Safari and Firefox, and Vercel's own
-build machine.
+(the whole site is 33.6 MB, about 17 MB gzipped, and most of it loads before the first file can be read), Safari and Firefox.
 
 ### To deploy (the owner's steps)
 
