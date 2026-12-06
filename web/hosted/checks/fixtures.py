@@ -15,6 +15,7 @@ sys.path[:0] = [str(REPO / "src"), str(REPO)]
 
 from inboxkit.passwords import candidates  # noqa: E402
 from statementlens.app import App  # noqa: E402
+from statementlens.hosted import _unrecognised  # noqa: E402
 from tests.gmail_fixture import mailbox  # noqa: E402
 from tests.pdf_fixture import HINTS, STATEMENT, locked_pdf, plain_pdf  # noqa: E402
 
@@ -40,7 +41,7 @@ def desktop(files):
         raws = [type("R", (), {"source_id": n, "source_name": n, "data": d})() for n, d in files]
         app = App(db_path=str(Path(tmp) / "d.db"), own_names=[NAME],
                   source=type("S", (), {"fetch": lambda self, limit=100: raws})())
-        r = app.ingest(account="Account", hints=HINTS)
+        r = app.ingest(account=_unrecognised, hints=HINTS)          # the page's own name for an unrecognised bank
         accounts = app.accounts()
         acct = next((a["account"] for a in accounts if not a["is_card"]), accounts[0]["account"])
         ds = app.dataset(acct)

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -51,6 +52,25 @@ class _OneMessage:
 
     def attachments(self):
         return self._service.users().messages().attachments()
+
+
+_NUMBER = r"\s*(?:no\.?|number|num\.?)?\s*[:\-]?\s*"
+_MASK = r"[\dXx*•#]"
+#: "Card Number : 5268 73XX XXXX 4321" (four groups, or one run) and "Account Number : XXXXXXXX1234"
+_PRINTED = re.compile(rf"(?i)\b(?:(?P<card>card){_NUMBER}(?P<c>(?:{_MASK}{{4}}[ -]?){{4}}|{_MASK}{{12,19}})"
+                      rf"|(?:account|a/c){_NUMBER}(?P<a>{_MASK}{{6,20}}))")
+
+
+def _unrecognised(text: str) -> str:
+    """A name for a statement whose bank is not recognised, from the number printed on it: "Card ••4321",
+    "Account ••1234". A desktop user names such a statement with --account; a visitor cannot, and one
+    shared name would add a bank account and a credit card together as a single account. With no number
+    on the first page it stays plain "Account", as before."""
+    for m in _PRINTED.finditer(text[:2000]):
+        tail = re.sub(r"[ -]", "", m.group("c") or m.group("a"))[-4:]
+        if tail.isdigit():
+            return f"{'Card' if m.group('card') else 'Account'} ••{tail}"
+    return "Account"
 
 
 def _refused(r: Dict[str, Any]) -> str:
@@ -103,7 +123,7 @@ class Host:
     def _ingest(self, name: str, source, hints: Dict[str, Any]) -> Dict[str, Any]:
         self.app._source = source
         try:
-            r = self.app.ingest(account="Account", hints=hints or {}, limit=1)
+            r = self.app.ingest(account=_unrecognised, hints=hints or {}, limit=1)
         except Exception as e:                                  # one bad file must not end the batch
             return {"name": name, "status": "failed", "rows": 0, "reason": f"{type(e).__name__}: {e}"}
         accounts = sorted(r.accounts)

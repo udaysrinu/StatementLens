@@ -165,3 +165,29 @@ def test_each_credit_cards_last_four_is_tried():
     except PdfDecryptError:
         return
     raise AssertionError("the first card's digits alone must not open it")
+
+
+def test_the_host_keeps_a_credit_card_statement_apart_from_the_bank_account():
+    card = ["DEMO BANK CREDIT CARD STATEMENT", "Card Number : 5268 73XX XXXX 4321",
+            "11/07/2026  RAZ*SWIGGY BANGALORE  1,508.00", "14/07/2026  SAMPLE BOOKSHOP DELHI  899.00",
+            "15/07/2026  PAYMENT RECEIVED  5,000.00 Cr"]
+    with tempfile.TemporaryDirectory() as tmp:
+        host = Host(str(Path(tmp) / "s.db"))
+        bank = host.ingest_file("june.pdf", plain_pdf(STATEMENT), HINTS)
+        got = host.ingest_file("card.pdf", locked_pdf(card, "43210101"), {**HINTS, "cards": ["9999", "4321"]})
+        assert bank["status"] == "read" and got["status"] == "read" and got["rows"] == 3, got
+        accounts = {a["account"]: a for a in host.accounts()}
+        assert len(accounts) == 2 and got["accounts"] != bank["accounts"], accounts      # two accounts, not one merged
+        assert [a["is_card"] for a in accounts.values()].count(True) == 1, accounts
+        assert not accounts[host.default_account()]["is_card"]                    # the page opens on the bank account
+        assert set(accounts) == {"Account ••1234", "Card ••4321"}, accounts          # named from the number printed on each
+
+
+def test_an_unrecognised_statement_is_named_from_its_printed_number_or_left_alone():
+    from statementlens.hosted import _unrecognised
+    assert _unrecognised("X BANK\nAccount Number : XXXXXXXX1234   Period : 01-06-26 to 30-06-26") == "Account ••1234"
+    assert _unrecognised("Card No: 526873XXXXXX4321 01/07/2026") == "Card ••4321"
+    assert _unrecognised("A/c 00123456789 statement") == "Account ••6789"
+    assert _unrecognised("DEMO BANK  -  Account Statement\nDear customer") == "Account"       # no number: not guessed
+    assert _unrecognised("Account Number : XXXXXXXXXXXX") == "Account"                          # fully masked: no tail
+

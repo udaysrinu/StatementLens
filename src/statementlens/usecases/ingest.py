@@ -91,8 +91,10 @@ class IngestStatements:
                         save(snap)
                         result.positions += 1
                     continue
-                label = (account_label(raw.source_name, text, fallback=account)
-                         if split_accounts else account)
+                # `account` names a statement nothing else identifies. A caller with no single name to
+                # give (the web page) passes a function of the statement's text instead.
+                named = account(text) if callable(account) else account
+                label = account_label(raw.source_name, text, fallback=named) if split_accounts else named
                 # A file already in the store is skipped outright. Row-level dedup cannot be relied
                 # on here: its hash includes the account label and a per-source id, so the same
                 # statement seen from a different source (Gmail vs folder) or after a relabel would
