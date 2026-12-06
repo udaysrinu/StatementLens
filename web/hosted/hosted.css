@@ -29,6 +29,9 @@
   color:var(--ink);font:400 1rem/1.2 var(--body);font-variant-numeric:tabular-nums}
 .obf input:focus-visible{outline:none;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .obf small{font:400 .8125rem/1.4 var(--body);color:var(--ink3)}
+.obf small.bad{color:var(--down)}
+.obf input[aria-invalid=true]{border-color:var(--down)}
+.obf input::placeholder{color:var(--ink3);opacity:1}
 @media (max-width:380px){.obgrid{grid-template-columns:minmax(0,1fr)}}
 
 /* reading: the count leads, then one line per file with what happened to it */

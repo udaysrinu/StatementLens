@@ -151,14 +151,32 @@ function Welcome({ returning, clientId, said, onFiles, onBack }) {
 }
 
 /* ---- 2. the details banks build PDF passwords from ---- */
+// A date of birth is typed, not picked: a calendar opens on today and takes dozens of taps to reach a
+// birth year. Digits become DD/MM/YYYY as they are typed; a browser's autofill (YYYY-MM-DD) is accepted too.
+const dobText = (raw) => {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+  const d = iso ? iso[3] + iso[2] + iso[1] : raw.replace(/\D/g, '').slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/');
+};
+/** ["DD", "MM", "YYYY"] if the text is a real date that has already happened, else null. */
+const dobParts = (text) => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text);
+  if (!m) return null;
+  const [d, mo, y] = [+m[1], +m[2], +m[3]], on = new Date(y, mo - 1, d);
+  return y >= 1900 && on <= new Date() && on.getFullYear() === y && on.getMonth() === mo - 1 && on.getDate() === d ? m.slice(1) : null;
+};
 function Details({ count, noun, onBack, onRead }) {
-  const [v, setV] = useState({ name: '', dob: '', mobile: '', card: '', pw: '' });
+  const [v, setV] = useState({ name: '', dob: '', mobile: '', card: '', pw: '' }), [badDob, setBadDob] = useState(false);
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
   const read = (e) => {
     e.preventDefault();
     const hints = {}, digits = (s) => s.replace(/\D/g, '');
     if (v.name.trim()) hints.name = v.name.trim();
-    if (v.dob) { const [y, m, d] = v.dob.split('-'); hints.dob = `${d}${m}${y}`; }       // banks write it day first
+    if (v.dob) {
+      const parts = dobParts(v.dob);
+      if (!parts) { setBadDob(true); document.getElementById('ob-dob').focus(); return; }   // a wrong date would only build wrong passwords
+      hints.dob = parts.join('');                                                          // banks write it day first
+    }
     if (digits(v.mobile)) hints.mobile = digits(v.mobile);
     const cards = v.card.match(/\d{4}/g) || [];                          // one group of four per credit card
     if (cards.length) { hints.card_last4 = cards[0]; hints.cards = cards; }
@@ -176,7 +194,10 @@ function Details({ count, noun, onBack, onRead }) {
           <small>also keeps transfers between your own accounts out of your spending</small></div>
         <div className="obgrid">
           <div className="obf"><label htmlFor="ob-dob">date of birth</label>
-            <input id="ob-dob" type="date" autoComplete="bday" value={v.dob} onChange={set('dob')} /></div>
+            <input id="ob-dob" inputMode="numeric" autoComplete="bday" placeholder="DD/MM/YYYY" maxLength={10} value={v.dob}
+              aria-invalid={badDob} aria-describedby="ob-dob-help"
+              onChange={(e) => { setBadDob(false); setV({ ...v, dob: dobText(e.target.value) }); }} />
+            <small id="ob-dob-help" className={badDob ? 'bad' : ''}>{badDob ? 'not a date. Day, month, year: 15/08/1990' : 'day, month, year'}</small></div>
           <div className="obf"><label htmlFor="ob-mobile">mobile number</label>
             <input id="ob-mobile" inputMode="numeric" autoComplete="tel-national" value={v.mobile} onChange={set('mobile')} /></div>
         </div>
