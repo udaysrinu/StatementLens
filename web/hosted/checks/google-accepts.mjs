@@ -2,7 +2,7 @@
 // own page says. Google checks the client id and the return address BEFORE asking anyone to sign in, so a
 // sign-in page means both are accepted and an "Error 400" page means they are not. Nobody signs in here.
 import { chrome } from './cdp.mjs';
-const site = (process.env.SL_SITE || 'https://statementlens-six.vercel.app').replace(/\/$/, '');
+const site = (process.env.SL_SITE || 'https://statementlens-app.vercel.app').replace(/\/$/, '');
 const b = await chrome();
 try {
   const page = await b.tab(site);

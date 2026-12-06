@@ -53,6 +53,15 @@ class _OneMessage:
         return self._service.users().messages().attachments()
 
 
+def _refused(r: Dict[str, Any]) -> str:
+    """Why an email's PDF was not opened, in words a visitor can act on (they cannot edit a sender list)."""
+    sender = r.get("sender") or "an unknown sender"
+    if r.get("detail") == "not on the trusted list":
+        return (f"not opened: it was sent from {sender}, which is not a bank this page recognises yet. "
+                "If it is genuine, download the PDF from that email and drop it here.")
+    return f"not opened: it says it is from {sender}, but failed the check that the bank really sent it."
+
+
 def _prefs_path(db_path: str) -> Path:
     db = Path(db_path)
     return db.with_name(f"{db.stem}.prefs.json")
@@ -135,7 +144,7 @@ class Host:
         from .adapters.sources.gmail_source import GmailStatementSource
         src = GmailStatementSource(service=_OneMessage(self._gmail, message_id))
         docs = src.fetch()
-        out = [{"name": r["source"], "status": "skipped", "rows": 0, "reason": r["message"]} for r in src.refused]
+        out = [{"name": r["source"], "status": "skipped", "rows": 0, "reason": _refused(r)} for r in src.refused]
         for doc in docs:
             out.append(self._ingest(doc.filename, type("One", (), {"fetch": lambda self, limit=100, d=doc: [d]})(), hints))
         return out or [{"name": "an email", "status": "skipped", "rows": 0, "reason": "no PDF attached"}]

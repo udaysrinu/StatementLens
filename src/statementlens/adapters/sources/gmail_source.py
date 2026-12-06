@@ -132,5 +132,5 @@ class GmailStatementSource(GmailDocuments):
         dom = _domain(d.sender) or "an unknown sender"
         hint = ("not on the trusted list; if it is genuine, add the domain" if org is None
                 else f"it failed the check that it really came from {org}")
-        return {"source": d.filename, "problem": "untrusted_sender", "detail": why,
+        return {"source": d.filename, "problem": "untrusted_sender", "detail": why, "sender": dom,
                 "message": f"{d.filename}: not read, sent from {dom}: {hint}."}

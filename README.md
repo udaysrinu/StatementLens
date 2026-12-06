@@ -22,6 +22,43 @@ account, no account-aggregator licence.
 
 ---
 
+## Try it in your browser
+
+**[statementlens-app.vercel.app](https://statementlens-app.vercel.app)** — nothing to install. Connect
+Gmail (read-only) or drop your statement PDFs. They are unlocked and read inside your browser by the
+same Python pipeline as the desktop app, compiled to WebAssembly. The site is static files: there is no
+server for a statement to be sent to.
+
+<p align="center">
+  <img src="docs/screenshots/hosted-welcome.png" width="250" alt="Start: connect Gmail or drop statement PDFs">
+  &nbsp;
+  <img src="docs/screenshots/hosted-reading.png" width="250" alt="Reading a mailbox: progress, running totals, and the one email that was refused">
+  &nbsp;
+  <img src="docs/screenshots/hosted-dashboard.png" width="250" alt="The dashboard, built from what was read">
+</p>
+<p align="center"><em>A made-up mailbox — regenerate with
+<code>node web/hosted/checks/shots.mjs &lt;dir&gt;</code>.</em></p>
+
+![StatementLens on the web: everything is read in your browser](docs/architecture/09-in-your-browser.png)
+
+- **What leaves your browser:** nothing you import. After the page loads, the only other host it talks
+  to is Gmail's API, and only if you connect Gmail. The site's Content-Security-Policy enforces that.
+- **Where it is kept:** a SQLite file in that browser's own storage. "delete my data" empties it;
+  another browser or device starts empty.
+- **Gmail sign-in:** Google's own page, asking for `gmail.readonly`. The token is held in memory for
+  that visit and never stored. Until the app passes Google's review, Google shows an "unverified app"
+  warning first.
+- **Sender check:** an emailed PDF is opened only when Gmail's own DKIM/DMARC verdict proves it came
+  from a sender on the trusted list (today SBI, HDFC, ICICI, RBL, Federal, Bank of Baroda, Suryoday and
+  Protean). From anyone else, download the PDF and drop it in: dropped files skip this check.
+- **Not in the browser version:** live rows from bank SMS and the in-app refresh. The first visit
+  downloads about 17 MB once.
+- **Status:** new in December 2026. The pipeline is the desktop one; the browser build is checked end
+  to end in a real browser on made-up statements. How it is built, checked and deployed:
+  [docs/product/hosted/design.md](docs/product/hosted/design.md).
+
+---
+
 ## Why
 
 India's affluent have ~200 transactions/month scattered across banks and cards. CRED Money solves
@@ -62,6 +99,10 @@ Every monetary value is an integer number of minor units (paise) inside a `Money
 
 The full engineering walkthrough, with diagrams for every layer, what runs where, and how the shared
 Gmail/PDF library works, is in **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
+
+![StatementLens: what runs where](docs/architecture/01-what-runs-where.png)
+
+![Inside StatementLens](docs/architecture/02-inside-statementlens.png)
 
 The domain and use-cases depend only on **interfaces** (`domain/ports.py`); concrete Gmail / PDF /
 SQLite / HTML implementations are swappable adapters. Add a bank format or a new data source by

@@ -278,4 +278,20 @@ flow("05-how-inboxkit-reads-gmail", "How inboxkit reads a statement from Gmail",
     notes=[(1, "<b>first run only:</b> consent in<br>your browser, gmail.readonly", "orange"),
            (2, "<b>stopped early?</b> it says so<br>instead of returning less", "green")],
     footer="Plain Python on Google's Gmail API, on your machine: no AI, no MCP. The token is used only to call Gmail.")
+# ---------------- 9. the hosted page: everything in the visitor's browser ----------------
+flow("09-in-your-browser", "StatementLens on the web: everything is read in your browser", [
+    ("<b>You open the page</b><br>statementlens-app<br>.vercel.app", "user", "open"),
+    ("<b>Static files</b><br>the page, Python as<br>WebAssembly, fonts", "site", "connect<br>Gmail"),
+    ("<b>Google sign-in</b><br>read-only Gmail,<br>on Google's own page", "cert", "token, kept<br>in memory"),
+    ("<b>Gmail API</b><br>statement emails<br>and their PDFs", "email", "PDFs"),
+    ("<b>Sender check</b><br>the DKIM / DMARC verdict<br>Gmail recorded", "docs", "proven"),
+    ("<b>Unlock and parse</b><br>Python in a Web Worker,<br>the desktop pipeline", "key", "rows"),
+    ("<b>Your store</b><br>SQLite inside this<br>browser's IndexedDB", "db", ""),
+    ("<b>Dashboard</b><br>the same page the<br>desktop app serves", "client", ""),
+], [("g1", "YOU", "grey", 0, 0), ("g2", "VERCEL: FILES ONLY", "org", 1, 1),
+    ("g3", "GOOGLE", "lav", 2, 3), ("g4", "YOUR BROWSER", "blue", 4, 7)],
+    notes=[(1, "<b>no server code, no database:</b><br>nothing here can receive your data", "green"),
+           (2, "<b>optional:</b> drop the PDFs<br>instead and skip Google", "orange"),
+           (6, "<b>delete my data</b> empties it;<br>nothing is kept anywhere else", "green")],
+    footer="After the files load, the only other host your browser talks to is Gmail's API, and only if you connect Gmail.")
 print("wrote", sorted(p.name for p in OUT.glob("*.drawio")))

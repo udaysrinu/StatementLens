@@ -1,6 +1,6 @@
 # StatementLens on the web: design
 
-Status: milestone 1 is built and live at https://statementlens-six.vercel.app (Vercel project `statementlens`, deployed 6 Dec 2026 with `vercel deploy --prod`; the six e2e checks pass against it with `SL_SITE=<address>`). Milestones 2 and 3 are still a proposal. See "Milestone 1 as built" at the end.
+Status: milestones 1 and 2 are built and live at https://statementlens-app.vercel.app (also reachable at the first address, https://statementlens-six.vercel.app) (Vercel project `statementlens`, deployed 6 Dec 2026 with `vercel deploy --prod`; the six e2e checks pass against it with `SL_SITE=<address>`). Milestones 2 and 3 are still a proposal. See "Milestone 1 as built" at the end.
 
 ## Goal
 
@@ -178,7 +178,7 @@ Not tested: completing a real Google sign-in, and a real mailbox. Known limits: 
 every email again (answered "already imported"); a refused sender's PDF is downloaded before it is
 refused, as on the desktop, and never opened; the Google app is unverified, so visitors see Google's
 warning, and Google caps how many accounts can connect until verification (milestone 3). A changed site
-address needs the new origin and return address added to the client.
+address needs the new origin and return address added to the client; both addresses above are on it.
 
 ### Not built
 

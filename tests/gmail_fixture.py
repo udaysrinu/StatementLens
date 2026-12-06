@@ -23,14 +23,15 @@ def _message(filename, sender):
         "parts": [{"filename": filename, "body": {"attachmentId": "a1"}}]}}
 
 
+def mailbox_of(mails) -> dict:
+    """mails: [(message id, attachment name, (From, Authentication-Results), PDF bytes)], newest first."""
+    box = {"/messages": {"messages": [{"id": m[0]} for m in mails]}}
+    for mid, filename, sender, pdf in mails:
+        box[f"/messages/{mid}"] = _message(filename, sender)
+        box[f"/messages/{mid}/attachments/a1"] = {"data": base64.urlsafe_b64encode(pdf).decode()}
+    return box
+
+
 def mailbox(june: bytes, july: bytes, fake: bytes) -> dict:
-    data = lambda b: {"data": base64.urlsafe_b64encode(b).decode()}
-    return {
-        "/messages": {"messages": [{"id": "m-july"}, {"id": "m-fake"}, {"id": "m-june"}]},
-        "/messages/m-june": _message("june.pdf", GENUINE),
-        "/messages/m-june/attachments/a1": data(june),
-        "/messages/m-july": _message("july.pdf", GENUINE),
-        "/messages/m-july/attachments/a1": data(july),
-        "/messages/m-fake": _message("fake.pdf", LOOKALIKE),
-        "/messages/m-fake/attachments/a1": data(fake),
-    }
+    return mailbox_of([("m-july", "july.pdf", GENUINE, july), ("m-fake", "fake.pdf", LOOKALIKE, fake),
+                       ("m-june", "june.pdf", GENUINE, june)])

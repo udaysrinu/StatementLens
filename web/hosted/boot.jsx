@@ -51,7 +51,7 @@ const connectGmail = (clientId) => {
 };
 
 /* what is being read: dropped files or emails. Each answers with one line per PDF. */
-const fileItems = (files) => files.map((f) => ({ name: f.name, run: async (hints) => {
+const fileItems = (files) => files.map((f) => ({ name: f.name, named: true, run: async (hints) => {
   const bytes = await f.arrayBuffer();
   return [await call('ingest', { name: f.name, bytes, hints }, [bytes])];
 } }));
@@ -89,8 +89,22 @@ const Frame = ({ lead, children }) => (
     <main className="sheet">{children}</main>
   </div>
 );
+/* a bar that fills (value of max) or, given no max, keeps moving: work is under way, its length unknown */
+const Bar = ({ value, max, label }) => (
+  <div className={`obbar ${max ? '' : 'busy'}`} role="progressbar" aria-label={label}
+    {...(max ? { 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': value } : {})}>
+    <i style={max ? { width: `${Math.round((value / max) * 100)}%` } : undefined} />
+  </div>
+);
+const Busy = ({ lead, head, children }) => (
+  <Frame lead={lead}>
+    <div><h1 className="h1">{head}</h1><Bar label={head} /></div>
+    <p className="sub" role="status">{children}</p>
+  </Frame>
+);
 const isPdf = (f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const num = (n) => n.toLocaleString('en-IN');
+const plural = (n, word) => `${num(n)} ${word}${n === 1 ? '' : 's'}`;
 
 /* ---- 1. choose files ---- */
 function Welcome({ returning, clientId, said, onFiles, onBack }) {
@@ -154,7 +168,7 @@ function Details({ count, noun, onBack, onRead }) {
     <Frame lead="banks lock statements with a password made from your details">
       <button type="button" className="back" onClick={onBack} aria-label="back to the start"><span aria-hidden="true">←</span><span>start</span></button>
       <div><h1 className="h1">unlock details</h1>
-        <p className="sub obgap">These open the PDFs in your {plural(count, noun)} here, in your browser. They are not stored and not sent anywhere. Leave blank what you do not have; unlocked PDFs need none of it.</p></div>
+        <p className="sub obgap">A statement's password is usually a mix of these: the first four letters of your name, your date of birth, the last five digits of your mobile. They open the PDFs in your {plural(count, noun)} here, in your browser, and are not stored or sent anywhere. Fill in what you can; unlocked PDFs need none of it.</p></div>
       <form className="obform" onSubmit={read}>
         <div className="obf"><label htmlFor="ob-name">name on the account</label>
           <input id="ob-name" autoComplete="name" value={v.name} onChange={set('name')} />
@@ -166,10 +180,12 @@ function Details({ count, noun, onBack, onRead }) {
             <input id="ob-mobile" inputMode="numeric" autoComplete="tel-national" value={v.mobile} onChange={set('mobile')} /></div>
         </div>
         <div className="obgrid">
-          <div className="obf"><label htmlFor="ob-card">card last 4 digits</label>
-            <input id="ob-card" inputMode="numeric" maxLength={4} autoComplete="off" value={v.card} onChange={set('card')} /></div>
-          <div className="obf"><label htmlFor="ob-pw">a password you know</label>
-            <input id="ob-pw" type="password" autoComplete="off" value={v.pw} onChange={set('pw')} /></div>
+          <div className="obf"><label htmlFor="ob-card">credit card last 4</label>
+            <input id="ob-card" inputMode="numeric" maxLength={4} autoComplete="off" value={v.card} onChange={set('card')} />
+            <small>only for credit card statements: some issuers put it in the password</small></div>
+          <div className="obf"><label htmlFor="ob-pw">exact password</label>
+            <input id="ob-pw" type="password" autoComplete="off" value={v.pw} onChange={set('pw')} />
+            <small>if you already know one; it is tried first</small></div>
         </div>
         <div><Act type="submit" data-ob="read">read {plural(count, noun)}</Act></div>
       </form>
@@ -181,20 +197,30 @@ const said = (r) => (r.status === 'read' ? plural(r.rows, 'transaction')
   : r.status === 'position' ? 'a loan, deposit or pension statement, kept apart from spending'
     : r.status === 'duplicate' ? 'already imported' : r.reason || 'not read');
 
-function Reading({ items, hints, name, hadData, onRetry, onChoose, onOpen }) {
-  // one list of answers per item: an email can carry more than one PDF
-  const [rows, setRows] = useState(items.map((it) => [{ name: it.name, status: 'waiting' }]));
+const isBad = (r) => ['failed', 'skipped'].includes(r.status);
+const left = (ms) => (ms < 55000 ? 'under a minute left' : `about ${Math.round(ms / 60000)} min left`);
+const Row = ({ r }) => (
+  <div className="obrow" data-status={r.status}>
+    <span className="n" title={r.name}>{r.name}</span>
+    <span className="s">{r.status === 'waiting' ? 'waiting' : r.status === 'reading' ? 'reading…' : said(r)}</span>
+  </div>);
+
+function Reading({ items, noun, hints, name, hadData, onRetry, onChoose, onOpen }) {
+  // per item: null until it is answered, then one answer per PDF (an email can carry more than one)
+  const [rows, setRows] = useState(items.map(() => null));
+  const [at, setAt] = useState(0), [all, setAll] = useState(false), began = useRef(0);
   const [done, setDone] = useState(false), [state, setState] = useState(null), [crash, setCrash] = useState('');
   useEffect(() => {
     let live = true;
     (async () => {
       if (name) await call('setName', { name });
       for (let i = 0; i < items.length; i++) {
-        setRows((rs) => rs.map((r, j) => (j === i ? [{ name: items[i].name, status: 'reading' }] : r)));
+        setAt(i);
         let res;
         try { res = await items[i].run(hints); }
         catch (e) { res = [{ name: items[i].name, status: 'failed', rows: 0, reason: String(e.message || e) }]; }
         if (!live) return;
+        if (i === 0) began.current = Date.now();              // the first one also starts the reader: not typical
         setRows((rs) => rs.map((r, j) => (j === i ? res : r)));
       }
       const st = await call('state');
@@ -204,24 +230,40 @@ function Reading({ items, hints, name, hadData, onRetry, onChoose, onOpen }) {
     })().catch((e) => live && setCrash(String(e.message || e)));
     return () => { live = false; };
   }, []);
-  const settled = (r) => !['waiting', 'reading'].includes(r.status);
-  const finished = rows.filter((rs) => rs.every(settled));
-  const bad = items.filter((_, i) => rows[i].some((r) => ['failed', 'skipped'].includes(r.status)));
-  const flat = rows.flat(), total = flat.reduce((s, r) => s + (r.rows || 0), 0);
+  const answered = rows.filter(Boolean).length, flat = rows.flatMap((rs) => rs || []);
+  const bad = items.filter((_, i) => (rows[i] || []).some(isBad));
+  const problems = flat.filter(isBad), fine = flat.filter((r) => !isBad(r));
+  const total = flat.reduce((s, r) => s + (r.rows || 0), 0), dups = flat.filter((r) => r.status === 'duplicate').length;
+  // time left, from how long the answered ones took (measured, and only once there are a few to go by)
+  const eta = !done && answered >= 3 && answered < items.length
+    ? left(((Date.now() - began.current) / (answered - 1)) * (items.length - answered)) : '';
+  const now = items[at] && (items[at].named ? items[at].name : `${noun} ${at + 1}`);
+  // a handful of files: one line each, in order, waiting ones included. A mailbox: what could not be
+  // read stays in view, and of the rest only the latest few, so the screen does not become a long scroll.
+  const many = items.length > 8;
+  const lines = many
+    ? [...problems, ...(all ? fine : done ? fine.slice(0, 5) : fine.slice(-5).reverse())]     // reading: the latest first
+    : items.flatMap((it, i) => rows[i] || (it.named ? [{ name: it.name, status: i === at && !done ? 'reading' : 'waiting' }] : []));
+  const hidden = many && !all ? fine.length - Math.min(fine.length, 5) : 0;
   // every item answered for and nothing needs a decision: go straight to the dashboard
   useEffect(() => { if (done && !bad.length && state && state.hasData) onOpen(state.account); }, [done]);
   return (
     <Frame lead="reading your statements, on this device">
-      <div><h1 className="h1">{done ? 'done reading' : 'reading your statements'}</h1>
-        <p className="obcount" data-ob="count">{finished.length} of {items.length}</p>
-        <p className="sub" role="status">{crash ? `the reader stopped: ${crash}`
-          : done ? (total ? `${plural(total, 'transaction')} added` : 'nothing new was added')
-            : 'the first one takes a little longer while the reader starts'}</p></div>
-      <div className="oblistrows" data-ob="rows">{flat.map((r, i) => (
-        <div key={i} className="obrow" data-status={r.status}>
-          <span className="n" title={r.name}>{r.name}</span>
-          <span className="s">{r.status === 'waiting' ? 'waiting' : r.status === 'reading' ? 'reading…' : said(r)}</span>
-        </div>))}</div>
+      <div><h1 className="h1">{done ? 'done reading' : noun === 'email' ? 'reading your mail' : 'reading your statements'}</h1>
+        <p className="obcount" data-ob="count">{num(answered)} of {num(items.length)}<span className="obunit">{noun}s</span></p>
+        <Bar value={answered} max={items.length} label={`${noun}s read`} />
+        {/* while reading: what is being read and how long is left. Afterwards only what the totals below do not say. */}
+        <p className={`sub obnow ${done || crash ? '' : 'going'}`} role="status">{crash ? `the reader stopped: ${crash}`
+          : done ? (total ? (dups ? `${num(dups)} already imported` : '') : 'nothing new was added')
+            : [`reading ${now}`, eta || (answered ? '' : 'the first one takes longer while the reader starts')].filter(Boolean).join(' · ')}</p></div>
+      <dl className="obtally" data-ob="tally">
+        <div><dt>statements</dt><dd className={fine.length - dups ? '' : 'zero'}>{num(fine.length - dups)}</dd></div>
+        <div><dt>transactions</dt><dd className={total ? '' : 'zero'}>{num(total)}</dd></div>
+        <div><dt>not read</dt><dd className={problems.length ? 'warn' : 'zero'}>{num(problems.length)}</dd></div>
+      </dl>
+      {lines.length > 0 && <div className="oblistrows" data-ob="rows">{lines.map((r, i) => <Row key={i} r={r} />)}
+        {hidden > 0 && <div className="obmore"><span className="sub">and {plural(hidden, 'more statement')} read</span>
+          <button type="button" className="obtext" onClick={() => setAll(true)}>show all</button></div>}</div>}
       {(done || crash) && <div className="obacts">
         {state && state.hasData && <Act data-ob="open" onClick={() => onOpen(state.account)}>open the dashboard</Act>}
         {bad.length > 0 && <Act lesser data-ob="retry" onClick={() => onRetry(bad)}>try other details</Act>}
@@ -268,8 +310,10 @@ function Boot() {
   }, []);
 
   if (phase === 'dashboard') return null;
-  if (phase === 'starting') return <Frame lead="your money, read from the statements you already have"><p className="sub" role="status">opening…</p></Frame>;
-  if (phase === 'mail') return <Frame lead="finding the statements in your mail"><p className="sub" role="status">asking Gmail for emails from banks and card issuers that carry a PDF…</p></Frame>;
+  if (phase === 'starting') return <Busy lead="your money, read from the statements you already have" head="starting the reader">
+    The first visit takes the longest: the reader (about 17 MB) is downloaded once and kept by this browser.</Busy>;
+  if (phase === 'mail') return <Busy lead="finding the statements in your mail" head="asking Gmail">
+    Looking for emails from banks and card issuers that carry a PDF. Nothing is downloaded yet.</Busy>;
   if (phase === 'failed') return (
     <Frame lead="this browser could not start the reader">
       <p className="sub">StatementLens reads statements with code that runs in your browser, and it did not start here.</p>
@@ -278,7 +322,7 @@ function Boot() {
     </Frame>);
   if (phase === 'details') return <Details count={items.length} noun={noun} onBack={() => setPhase('welcome')}
     onRead={(hints, name) => { setJob({ hints, name, key: Date.now() }); setPhase('reading'); }} />;
-  if (phase === 'reading') return <Reading key={job.key} items={items} hints={job.hints} name={job.name} hadData={hadData}
+  if (phase === 'reading') return <Reading key={job.key} items={items} noun={noun} hints={job.hints} name={job.name} hadData={hadData}
     onRetry={(again) => { setItems(again); setPhase('details'); }} onChoose={() => setPhase('welcome')} onOpen={open} />;
   return <Welcome returning={hadData} clientId={clientId} said={note}
     onFiles={(f) => { setItems(fileItems(f)); setNoun('file'); setPhase('details'); }}

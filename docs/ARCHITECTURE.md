@@ -21,6 +21,12 @@ Gmail/PDF layer, then 3 to 6 for the data path, and 7 for how every number is co
 
 ![Inside StatementLens](architecture/02-inside-statementlens.png)
 
+The same pipeline also runs with no install, inside a browser tab. The page is static files; Python is
+compiled to WebAssembly and the store lives in the browser. Design, checks and deployment are in
+[product/hosted/design.md](product/hosted/design.md).
+
+![StatementLens on the web: everything is read in your browser](architecture/09-in-your-browser.png)
+
 | Container | Does | Its data comes from |
 |---|---|---|
 | Sources | Fetch documents: statement PDFs (Gmail, folder, IMAP) and bank SMS; alert-email readers are built but not called yet | the mailbox, a folder, `chat.db` |

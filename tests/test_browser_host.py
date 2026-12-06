@@ -149,7 +149,7 @@ def test_mail_is_read_through_the_browser_service_and_a_lookalike_sender_is_refu
         assert got["m-july"][0]["status"] == "read" and got["m-july"][0]["rows"] == 6      # newest first
         assert got["m-june"][0]["status"] == "duplicate"          # the same statement, locked: counted once
         fake = got["m-fake"][0]
-        assert fake["status"] == "skipped" and "sbi-statements.co" in fake["reason"] and "not read" in fake["reason"]
+        assert fake["status"] == "skipped" and "sbi-statements.co" in fake["reason"] and "drop it here" in fake["reason"]
         assert host.app.stats()["transactions"] == 6              # none of the lookalike's rows
         # control: that PDF IS readable, so only the sender check kept it out
         assert host.ingest_file("fake.pdf", plain_pdf(other), HINTS)["status"] == "read"
